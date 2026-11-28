@@ -206,6 +206,27 @@ export interface OfficialPaper {
   createdAt?: unknown;
 }
 
+export interface GermanConversationBooklet {
+  id: string;
+  titleEn: string;
+  titleAr: string;
+  levelLabel: string;
+  topicEn: string;
+  topicAr: string;
+  descriptionEn: string;
+  descriptionAr: string;
+  sampleDialogue: string;
+  contentText: string;
+  coverUrl?: string;
+  fileName?: string;
+  fileDataUrl?: string;
+  externalUrl?: string;
+  isPaid: boolean;
+  priceEgp: number;
+  authorUid: string;
+  createdAt?: unknown;
+}
+
 export interface NewsItem {
   id: string;
   titleEn: string;
@@ -246,7 +267,8 @@ export interface OrderRecord {
     | 'whitelabel'
     | 'certificate'
     | 'paper'
-    | 'quiz_term';
+    | 'quiz_term'
+    | 'german_booklet';
   itemTitle: string;
   amountEgp: number;
   customerName: string;
@@ -262,7 +284,7 @@ export type VisitorRole = 'all' | 'teacher' | 'student' | 'parent';
 export interface ActivationCode {
   id: string;
   code: string;
-  targetType: 'resource' | 'pack' | 'story' | 'paper' | 'all_paid';
+  targetType: 'resource' | 'pack' | 'story' | 'paper' | 'german_booklet' | 'all_paid';
   targetId: string;
   targetTitle: string;
   note?: string;

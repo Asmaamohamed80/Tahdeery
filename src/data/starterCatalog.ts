@@ -1,6 +1,7 @@
 import type {
   AcademySettings,
   AffiliateCourse,
+  GermanConversationBooklet,
   GradeResource,
   NewsItem,
   OfficialPaper,
@@ -888,3 +889,116 @@ export const DEMO_STUDENT_QUIZ: TeacherQuiz = {
     },
   ],
 };
+
+export const STARTER_GERMAN_BOOKLETS: Omit<GermanConversationBooklet, 'authorUid' | 'createdAt'>[] = [
+  {
+    id: 'german_a1_everyday',
+    titleAr: 'مذكرة محادثات الألماني للمبتدئين A1 (التعارف والحياة اليومية)',
+    titleEn: 'German A1 Everyday & Introductions Conversation Booklet (DE ↔ AR)',
+    levelLabel: 'A1 · مبتدئ',
+    topicAr: 'التعارف والحياة اليومية',
+    topicEn: 'Greetings & Daily Life',
+    descriptionAr:
+      'مذكرة عملية تضم 45 موقفاً ومحادثة يومية بالألمانية مترجمة بالكامل إلى العربية مع النطق الصوتي التقريبي بالعربي (التحية، التعارف، السؤال عن الحال، الأرقام، والتسوق البسيط).',
+    descriptionEn:
+      'Practical starter booklet with 45 real-life German A1 dialogues translated into Arabic with easy Arabic phonetic pronunciation guides.',
+    isPaid: true,
+    priceEgp: 60,
+    fileName: 'German_A1_Everyday_Conversations_AR.html',
+    sampleDialogue: `Guten Morgen! Wie geht es Ihnen? | جوتن مورجن! في جيت إس إينِن؟ | صباح الخير! كيف حالك (للاحترام)؟
+Danke, mir geht es sehr gut. Und Ihnen? | دانكه، مير جيت إس زير جوت. أوند إينِن؟ | شكراً، أنا بخير جداً. وحضرتك؟
+Ich heiße Omar und komme aus Ägypten. | إيش هايسه عمر أوند كومه أوس إيجيبتن | اسمي عمر وأنا من مصر.
+Freut mich, Sie kennenzulernen! | فرويت ميش، زي كينِن تسو ليرنن! | تشرفت بمعرفتك!`,
+    contentText: `مذكرة محادثات اللغة الألمانية للمبتدئين (A1) — مترجمة للعربية
+=================================================================
+
+القسم الأول: التحية والتعارف (Begrüßung und Kennenlernen)
+1. Guten Morgen! — صباح الخير! (جوتن مورجن)
+2. Guten Tag! — طاب يومك / أهلاً! (جوتن تاج)
+3. Guten Abend! — مساء الخير! (جوتن آبند)
+4. Wie heißen Sie? — ما اسم حضرتك؟ (في هايسن زي؟)
+5. Ich heiße ... — اسمي ... (إيش هايسه ...)
+6. Woher kommen Sie? — من أين أنت؟ (فوهير كومن زي؟)
+7. Ich komme aus Ägypten. — أنا من مصر. (إيش كومه أوس إيجيبتن)
+8. Sprechen Sie Arabisch oder Englisch? — هل تتحدث العربية أم الإنجليزية؟ (شبرِشن زي أرابيش أودر إنجليش؟)
+9. Ein bisschen Deutsch. — قليل من الألمانية. (آين بِسْشِن دويتش)
+
+القسم الثاني: في المخبز والسوبر ماركت (Beim Einkaufen)
+10. Was kostet das, bitte? — كم سعر هذا من فضلك؟ (فاس كوستت داس، بيته؟)
+11. Ich möchte ein Kilo Äpfel, bitte. — أريد كيلو تفاح من فضلك. (إيش موشته آين كيلو إبفل، بيته)
+12. Kann ich mit Karte bezahlen? — هل يمكنني الدفع بالبطاقة؟ (كان إيش ميت كارته بيتسالن؟)
+13. Haben Sie noch einen Wunsch? — هل لديك طلب آخر؟ (هابن زي نوخ آينن فونش؟)
+14. Nein, danke. Das ist alles. — لا شكراً، هذا كل شيء. (ناين دانكه، داس إست أليس)`,
+  },
+  {
+    id: 'german_travel_restaurant',
+    titleAr: 'مذكرة محادثات السفر والمطار والفندق والمطعم (ألماني ↔ عربي)',
+    titleEn: 'German Travel, Airport, Hotel & Restaurant Booklet (DE ↔ AR)',
+    levelLabel: 'A1–A2 · السفر والسياحة',
+    topicAr: 'السفر والمطعم والفندق',
+    topicEn: 'Travel & Dining',
+    descriptionAr:
+      'دليلك السريع في المطار، حجز الفندق، طلب الطعام في المطعم، وحجز تذاكر القطار في ألمانيا والنمسا وسويسرا مع ترجمة عربية دقيقة.',
+    descriptionEn:
+      'Essential German conversation pocket guide for airports, hotels, train stations, and restaurants with clear Arabic translations.',
+    isPaid: true,
+    priceEgp: 75,
+    fileName: 'German_Travel_Hotel_Restaurant_AR.html',
+    sampleDialogue: `Wo ist bitte der Ausgang zum Zug? | فو إست بيته دير أوسجانج تسوم تسوج؟ | أين مخرج القطار من فضلك؟
+Ich habe ein Zimmer auf den Namen Ali reserviert. | إيش هابه آين تسيمر أوف دين نامن علي ريزيرفيرت | لدي حجز غرفة باسم علي.
+Könnte ich bitte die Speisekarte haben? | كونته إيش بيته دي شبايزه كارته هابن؟ | هل يمكنني الحصول على قائمة الطعام من فضلك؟
+Die Rechnung, bitte! | دي ريشنونج، بيته! | الحساب من فضلك!`,
+    contentText: `مذكرة محادثات السفر والمطار والفندق والمطعم (ألماني ↔ عربي)
+=================================================================
+
+أولاً: في المطار والمواصلات (Am Flughafen & Bahnhof)
+1. Hier ist mein Reisepass. — تفضل جواز سفري. (هير إست ماين رايزهباس)
+2. Wann fährt der nächste Zug nach Berlin? — متى ينطلق القطار التالي إلى برلين؟
+3. Eine Fahrkarte hin und zurück, bitte. — تذكرة ذهاب وعودة من فضلك.
+4. Auf welchem Gleis fährt der Zug ab? — من أي رصيف ينطلق القطار؟
+
+ثانياً: في الفندق (Im Hotel)
+5. Ich möchte für drei Nächte ein Einzelzimmer buchen. — أود حجز غرفة فردية لثلاث ليالٍ.
+6. Ist das Frühstück im Preis inbegriffen? — هل الإفطار مشمول في السعر؟
+7. Wie lautet das WLAN-Passwort? — ما كلمة مرور الواي فاي؟
+
+ثالثاً: في المطعم (Im Restaurant)
+8. Einen Tisch für zwei Personen, bitte. — طاولة لشخصين من فضلك.
+9. Ich hätte gern ein Wasser ohne Kohlensäure. — أريد ماءً بدون غازات من فضلك.
+10. Das Essen war sehr lecker! — الطعام كان لذيذاً جداً!`,
+  },
+  {
+    id: 'german_work_medical',
+    titleAr: 'مذكرة محادثات العمل والمقابلة الشخصية والطبيب (A2–B1)',
+    titleEn: 'German Workplace, Job Interview & Doctor Booklet (A2–B1)',
+    levelLabel: 'A2–B1 · العمل والحياة',
+    topicAr: 'العمل والطبيب والمصالح',
+    topicEn: 'Work, Interviews & Health',
+    descriptionAr:
+      'محادثات احترافية للمتقدمين للعمل أو الدراسة أو الإقامة في ألمانيا: أسئلة الإنترفيو الشائعة، التواصل مع الزملاء، وزيارة الطبيب والصيدلية مترجمة للعربية.',
+    descriptionEn:
+      'Professional German-to-Arabic dialogues for job interviews, office communication, doctor appointments, and pharmacy visits.',
+    isPaid: true,
+    priceEgp: 85,
+    fileName: 'German_Work_Interview_Doctor_AR.html',
+    sampleDialogue: `Ich möchte gern einen Termin beim Arzt vereinbaren. | إيش موشته جيرن آينن تيرمين بايم أرتست فيرآينبارن | أرغب في حجز موعد عند الطبيب.
+Seit gestern habe ich starke Kopfschmerzen. | زايت جيسترن هابه إيش شتاركه كوبف شميرتسن | منذ الأمس أشعر بصداع شديد.
+Können Sie mir etwas gegen Halsschmerzen empfehlen? | كونن زي مير إتفاس جيجن هالس شميرتسن إمبفيلن؟ | هل يمكنك ترشيح دواء لالتهاب الحلق؟
+Ich arbeite seit drei Jahren als Englischlehrer. | إيش أربايته زايت دراي يارن ألس إنجليش ليرر | أعمل كمعلم لغة إنجليزية منذ ثلاث سنوات.`,
+    contentText: `مذكرة محادثات العمل والمقابلة الشخصية والطبيب (A2–B1)
+=================================================================
+
+أولاً: في عيادة الطبيب والصيدلية (Beim Arzt & in der Apotheke)
+1. Ich habe einen Termin um 10 Uhr. — لدي موعد الساعة العاشرة.
+2. Wo tut es weh? — أين يؤلمك؟
+3. Ich habe Fieber und Husten. — لدي حمى وسعال.
+4. Wie oft muss ich diese Tabletten nehmen? — كم مرة يجب أن أتناول هذه الأقراص؟
+
+ثانياً: مقابلة العمل والبيئة المهنية (Bewerbungsgespräch & Beruf)
+5. Erzählen Sie mir bitte etwas über sich. — حدثني من فضلك قليلاً عن نفسك.
+6. Was sind Ihre Stärken? — ما هي نقاط قوتك؟
+7. Ich bin zuverlässig, teamfähig und lerne schnell. — أنا شخص يعتمد عليه وأجيد العمل الجماعي وأتعلم بسرعة.
+8. Wann könnte ich anfangen? — متى يمكنني البدء في العمل؟`,
+  },
+];
+

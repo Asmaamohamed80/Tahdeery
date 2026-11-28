@@ -48,6 +48,7 @@ import {
   DEFAULT_SETTINGS,
   HERO_BANNER_IMAGE,
   STARTER_COURSES,
+  STARTER_GERMAN_BOOKLETS,
   STARTER_NEWS,
   STARTER_PAPERS,
   STARTER_QUESTION_BANK,
@@ -64,6 +65,7 @@ import {
   type ActivationCode,
   type AffiliateCourse,
   type AnalyticsEvent,
+  type GermanConversationBooklet,
   type GradeResource,
   type Lang,
   type NewsItem,
@@ -105,6 +107,7 @@ import { IqChallengeSection } from './components/IqChallengeSection';
 import { KidsCodingGameSection } from './components/KidsCodingGameSection';
 import { EnglishGamesSection } from './components/EnglishGamesSection';
 import { DecisionLabSection } from './components/DecisionLabSection';
+import { GermanConversationsSection } from './components/GermanConversationsSection';
 import { AboutAndContactSection } from './components/AboutAndContactSection';
 import { AdminDashboardModal, type AdminTab } from './components/AdminDashboardModal';
 
@@ -116,6 +119,7 @@ export default function App() {
   const [settings, setSettings] = useState<AcademySettings>(DEFAULT_SETTINGS);
   const [cloudResources, setCloudResources] = useState<GradeResource[]>([]);
   const [cloudStories, setCloudStories] = useState<StoryItem[]>([]);
+  const [cloudGermanBooklets, setCloudGermanBooklets] = useState<GermanConversationBooklet[]>([]);
   const [cloudPapers, setCloudPapers] = useState<OfficialPaper[]>([]);
   const [cloudNews, setCloudNews] = useState<NewsItem[]>([]);
   const [cloudPacks, setCloudPacks] = useState<WorksheetPack[]>([]);
@@ -328,6 +332,19 @@ export default function App() {
       (err) => handleFirestoreError(err, OperationType.LIST, 'official_papers')
     );
 
+    const unsubGermanBooklets = onSnapshot(
+      collection(db, 'german_booklets'),
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<GermanConversationBooklet, 'id'>),
+        }));
+        list.sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+        setCloudGermanBooklets(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'german_booklets')
+    );
+
     const unsubNews = onSnapshot(
       query(collection(db, 'news'), orderBy('createdAt', 'desc')),
       (snap) => {
@@ -386,6 +403,7 @@ export default function App() {
       unsubSettings();
       unsubResources();
       unsubStories();
+      unsubGermanBooklets();
       unsubPapers();
       unsubNews();
       unsubPacks();
@@ -560,6 +578,14 @@ export default function App() {
     STARTER_STORIES.forEach((item) => {
       const { id, ...rest } = item;
       batch.set(doc(db, 'stories', id), {
+        ...rest,
+        authorUid: user.uid,
+        createdAt: serverTimestamp(),
+      });
+    });
+    STARTER_GERMAN_BOOKLETS.forEach((item) => {
+      const { id, ...rest } = item;
+      batch.set(doc(db, 'german_booklets', id), {
         ...rest,
         authorUid: user.uid,
         createdAt: serverTimestamp(),
@@ -778,6 +804,14 @@ export default function App() {
     if (settings.seeded || cloudStories.length > 0) return cloudStories;
     return STARTER_STORIES.map((s) => ({ ...s, authorUid: 'starter' }));
   }, [settings.seeded, cloudStories]);
+
+  const germanBooklets: GermanConversationBooklet[] = useMemo(() => {
+    const cloudIds = new Set(cloudGermanBooklets.map((b) => b.id));
+    const missingStarterBooklets = STARTER_GERMAN_BOOKLETS.filter(
+      (b) => !cloudIds.has(b.id) && !deletedStarterSet.has(b.id)
+    ).map((b) => ({ ...b, authorUid: 'starter' }));
+    return [...cloudGermanBooklets, ...missingStarterBooklets];
+  }, [cloudGermanBooklets, deletedStarterSet]);
 
   const papers: OfficialPaper[] = useMemo(() => {
     const cloudIds = new Set(cloudPapers.map((p) => p.id));
@@ -1169,6 +1203,7 @@ export default function App() {
               { id: 'worksheet-library', ar: 'حزم التأسيس والأوراق', en: 'Foundation Packs' },
               { id: 'papers-news', ar: 'الكتب وأوراق المعلم', en: 'Books & Papers' },
               { id: 'stories', ar: 'القصص', en: 'Stories' },
+              { id: 'german-booklets', ar: 'مذكرات الألماني', en: 'German DE-AR' },
               { id: 'quiz-builder', ar: 'بنك الكويزات', en: 'Quiz Bank' },
               { id: 'english-games', ar: 'ألعاب الإنجليزي', en: 'English Games' },
               { id: 'iq-tests', ar: 'الذكاء', en: 'IQ Lab' },
@@ -2172,6 +2207,20 @@ export default function App() {
         </div>
       </section>
 
+      {/* Section 2C: Paid German-to-Arabic Conversation Booklets */}
+      <GermanConversationsSection
+        lang={lang}
+        booklets={germanBooklets}
+        settings={settings}
+        unlockedState={unlockedState}
+        isAdmin={isAdmin}
+        onRequestPurchase={(intent) => setPaymentIntent(intent)}
+        onOpenAdminGerman={() => {
+          setAdminInitialTab('german');
+          setAdminOpen(true);
+        }}
+      />
+
       {/* Section 3: AI Appreciation Certificates */}
       <CertificateStudio
         lang={lang}
@@ -2477,6 +2526,7 @@ export default function App() {
               { id: 'iq-tests', ar: 'اختبارات الذكاء', en: 'IQ & Psych Lab' },
               { id: 'coding-game', ar: 'برمجة للأطفال', en: 'Kids Coding' },
               { id: 'stories', ar: 'القصص الإنجليزية', en: 'Stories' },
+              { id: 'german-booklets', ar: 'مذكرات الألماني', en: 'German Booklets' },
               { id: 'certificates', ar: 'استوديو الشهادات', en: 'Certificates' },
               { id: 'teacher-studio', ar: 'استوديو المعلم', en: 'Teacher Studio' },
               { id: 'about', ar: 'عن الأكاديمية', en: 'About Us' },
@@ -2788,6 +2838,7 @@ export default function App() {
         hasCloudCourses={cloudCourses.length > 0}
         hasCloudQuestionBank={cloudQuestionBank.length > 0}
         stories={stories}
+        germanBooklets={germanBooklets}
         papers={papers}
         news={news}
         orders={orders}

@@ -202,7 +202,7 @@
       "description": "InstaPay to WhatsApp order intent logged by a signed-in user.",
       "type": "object",
       "properties": {
-        "itemType": { "type": "string", "enum": ["activity", "worksheet", "worksheet_pack", "exam", "story", "whitelabel", "certificate", "paper", "quiz_term"] },
+        "itemType": { "type": "string", "enum": ["activity", "worksheet", "worksheet_pack", "exam", "story", "whitelabel", "certificate", "paper", "quiz_term", "german_booklet"] },
         "itemTitle": { "type": "string", "minLength": 2, "maxLength": 180 },
         "amountEgp": { "type": "number" },
         "customerName": { "type": "string", "minLength": 2, "maxLength": 100 },
@@ -432,7 +432,7 @@
       "type": "object",
       "properties": {
         "code": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "targetType": { "type": "string", "enum": ["resource", "pack", "story", "paper", "all_paid"] },
+        "targetType": { "type": "string", "enum": ["resource", "pack", "story", "paper", "german_booklet", "all_paid"] },
         "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "targetTitle": { "type": "string", "minLength": 1, "maxLength": 180 },
         "note": { "type": "string", "maxLength": 160 },
@@ -479,6 +479,45 @@
         "dayKey",
         "createdAt"
       ]
+    },
+    "GermanConversationBooklet": {
+      "title": "GermanConversationBooklet",
+      "description": "Paid German-to-Arabic conversation booklets with free preview dialogues.",
+      "type": "object",
+      "properties": {
+        "titleEn": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "titleAr": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "levelLabel": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "topicEn": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "topicAr": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "descriptionEn": { "type": "string", "maxLength": 1000 },
+        "descriptionAr": { "type": "string", "maxLength": 1000 },
+        "sampleDialogue": { "type": "string", "maxLength": 4000 },
+        "contentText": { "type": "string", "maxLength": 25000 },
+        "coverUrl": { "type": "string", "maxLength": 120000 },
+        "fileName": { "type": "string", "maxLength": 180 },
+        "fileDataUrl": { "type": "string", "maxLength": 920000 },
+        "externalUrl": { "type": "string", "minLength": 8, "maxLength": 500, "pattern": "^https://.*" },
+        "isPaid": { "type": "boolean" },
+        "priceEgp": { "type": "number" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "titleEn",
+        "titleAr",
+        "levelLabel",
+        "topicEn",
+        "topicAr",
+        "descriptionEn",
+        "descriptionAr",
+        "sampleDialogue",
+        "contentText",
+        "isPaid",
+        "priceEgp",
+        "authorUid",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -521,6 +560,10 @@
     "/stories/{storyId}": {
       "schema": { "$ref": "#/entities/StoryItem" },
       "description": "English educational stories managed by admin."
+    },
+    "/german_booklets/{bookletId}": {
+      "schema": { "$ref": "#/entities/GermanConversationBooklet" },
+      "description": "Paid German conversation booklets translated into Arabic."
     },
     "/official_papers/{paperId}": {
       "schema": { "$ref": "#/entities/OfficialPaper" },

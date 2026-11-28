@@ -38,6 +38,7 @@ import {
   type AffiliateCourse,
   type AnalyticsEvent,
   type CourseTrack,
+  type GermanConversationBooklet,
   type GradeResource,
   type Lang,
   type NewsItem,
@@ -72,6 +73,7 @@ export type AdminTab =
   | 'quizbank'
   | 'courses'
   | 'stories'
+  | 'german'
   | 'papers'
   | 'news'
   | 'codes'
@@ -99,6 +101,7 @@ interface AdminDashboardModalProps {
   hasCloudCourses: boolean;
   hasCloudQuestionBank: boolean;
   stories: StoryItem[];
+  germanBooklets: GermanConversationBooklet[];
   papers: OfficialPaper[];
   news: NewsItem[];
   orders: OrderRecord[];
@@ -133,6 +136,7 @@ export function AdminDashboardModal({
   hasCloudCourses,
   hasCloudQuestionBank,
   stories,
+  germanBooklets,
   papers,
   news,
   orders,
@@ -207,6 +211,27 @@ export function AdminDashboardModal({
   const [opFileName, setOpFileName] = useState('');
   const [opFileDataUrl, setOpFileDataUrl] = useState('');
   const [opExternalUrl, setOpExternalUrl] = useState('');
+
+  // German Conversation Booklet form state
+  const [editingGermanId, setEditingGermanId] = useState<string | null>(null);
+  const [editingGermanAuthorUid, setEditingGermanAuthorUid] = useState<string>('');
+  const [geTitleAr, setGeTitleAr] = useState('');
+  const [geTitleEn, setGeTitleEn] = useState('');
+  const [geLevel, setGeLevel] = useState('A1 · مبتدئ');
+  const [geTopicAr, setGeTopicAr] = useState('التعارف والحياة اليومية');
+  const [geTopicEn, setGeTopicEn] = useState('Daily Conversation');
+  const [geDescAr, setGeDescAr] = useState('');
+  const [geDescEn, setGeDescEn] = useState('');
+  const [geSample, setGeSample] = useState(
+    'Guten Tag! Wie geht es Ihnen? | جوتن تاج! في جيت إس إينن؟ | أهلاً! كيف حال حضرتك؟\nDanke, mir geht es gut. | دانكه، مير جيت إس جوت | شكراً، أنا بخير.'
+  );
+  const [geContent, setGeContent] = useState('');
+  const [geCoverUrl, setGeCoverUrl] = useState('');
+  const [gePaid, setGePaid] = useState(true);
+  const [gePrice, setGePrice] = useState(70);
+  const [geFileName, setGeFileName] = useState('');
+  const [geFileDataUrl, setGeFileDataUrl] = useState('');
+  const [geExternalUrl, setGeExternalUrl] = useState('');
 
   // News form state
   const [nwTitleEn, setNwTitleEn] = useState('');
@@ -595,6 +620,58 @@ export function AdminDashboardModal({
           lang === 'ar'
             ? 'تم تجهيز صورة الغلاف بنجاح! اضغطي الآن «حفظ التعديلات» لتثبيتها.'
             : 'Cover image ready! Click Save to publish it.'
+        );
+      };
+      img.onerror = () => {
+        setFeedback(
+          lang === 'ar' ? 'تعذر قراءة صورة الغلاف، جربي صورة أخرى.' : 'Could not load cover image.'
+        );
+      };
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleGermanCoverUpload = (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setFeedback(
+        lang === 'ar'
+          ? 'يرجى اختيار ملف صورة للغلاف (JPG أو PNG أو WebP).'
+          : 'Please select an image file (JPG, PNG, or WebP) for the cover.'
+      );
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawUrl = String(reader.result || '');
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 720;
+        const maxH = 540;
+        const ratio = Math.min(maxW / img.width, maxH / img.height, 1);
+        const targetW = Math.max(1, Math.round(img.width * ratio));
+        const targetH = Math.max(1, Math.round(img.height * ratio));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        let compressed = canvas.toDataURL('image/jpeg', 0.84);
+        if (compressed.length > 115000) compressed = canvas.toDataURL('image/jpeg', 0.7);
+        if (compressed.length > 115000) compressed = canvas.toDataURL('image/jpeg', 0.56);
+        if (compressed.length > 115000) compressed = canvas.toDataURL('image/jpeg', 0.42);
+        setGeCoverUrl(compressed);
+        setFeedback(
+          lang === 'ar'
+            ? 'تم تجهيز غلاف مذكرة الألماني بنجاح! اضغطي حفظ لنشرها.'
+            : 'Cover ready! Click Save to publish.'
         );
       };
       img.onerror = () => {
@@ -1072,6 +1149,129 @@ export function AdminDashboardModal({
         err,
         editingPaperId ? OperationType.UPDATE : OperationType.CREATE,
         editingPaperId ? `official_papers/${editingPaperId}` : 'official_papers'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resetGermanForm = () => {
+    setEditingGermanId(null);
+    setEditingGermanAuthorUid('');
+    setGeTitleAr('');
+    setGeTitleEn('');
+    setGeLevel('A1 · مبتدئ');
+    setGeTopicAr('التعارف والحياة اليومية');
+    setGeTopicEn('Daily Conversation');
+    setGeDescAr('');
+    setGeDescEn('');
+    setGeSample(
+      'Guten Tag! Wie geht es Ihnen? | جوتن تاج! في جيت إس إينن؟ | أهلاً! كيف حال حضرتك؟\nDanke, mir geht es gut. | دانكه، مير جيت إس جوت | شكراً، أنا بخير.'
+    );
+    setGeContent('');
+    setGeCoverUrl('');
+    setGePaid(true);
+    setGePrice(70);
+    setGeFileName('');
+    setGeFileDataUrl('');
+    setGeExternalUrl('');
+  };
+
+  const handleStartEditGerman = (booklet: GermanConversationBooklet) => {
+    setEditingGermanId(booklet.id);
+    setEditingGermanAuthorUid(booklet.authorUid || '');
+    setGeTitleAr(booklet.titleAr || '');
+    setGeTitleEn(booklet.titleEn || '');
+    setGeLevel(booklet.levelLabel || 'A1 · مبتدئ');
+    setGeTopicAr(booklet.topicAr || 'التعارف والحياة اليومية');
+    setGeTopicEn(booklet.topicEn || 'Daily Conversation');
+    setGeDescAr(booklet.descriptionAr || '');
+    setGeDescEn(booklet.descriptionEn || '');
+    setGeSample(booklet.sampleDialogue || '');
+    setGeContent(booklet.contentText || '');
+    setGeCoverUrl(booklet.coverUrl || '');
+    setGePaid(Boolean(booklet.isPaid && booklet.priceEgp > 0));
+    setGePrice(booklet.priceEgp ?? 0);
+    setGeFileName(booklet.fileName || '');
+    setGeFileDataUrl(booklet.fileDataUrl || '');
+    setGeExternalUrl(booklet.externalUrl || '');
+    setFeedback('');
+  };
+
+  const handleSaveGermanBooklet = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const validExternal = validateHttpsExternalUrl(geExternalUrl);
+    if (validExternal === null) return;
+    const numericPrice = Math.min(100000, Math.max(0, Math.round(Number(gePrice) || 0)));
+    const finalIsPaid = gePaid && numericPrice > 0;
+    const finalPrice = finalIsPaid ? numericPrice : 0;
+    const cleanCover = geCoverUrl.trim().slice(0, 120000);
+
+    setBusy(true);
+    try {
+      const basePayload = {
+        titleEn: (geTitleEn || geTitleAr).slice(0, 160),
+        titleAr: (geTitleAr || geTitleEn).slice(0, 160),
+        levelLabel: (geLevel.trim() || 'A1 · مبتدئ').slice(0, 60),
+        topicEn: (geTopicEn.trim() || 'German Conversations').slice(0, 80),
+        topicAr: (geTopicAr.trim() || 'محادثات ألماني').slice(0, 80),
+        descriptionEn: (geDescEn || geDescAr || 'German conversation booklet translated into Arabic.').slice(0, 1000),
+        descriptionAr: (geDescAr || geDescEn || 'مذكرة محادثات ألمانية مترجمة للعربية.').slice(0, 1000),
+        sampleDialogue: (geSample || 'Guten Tag! | جوتن تاج | أهلاً!').slice(0, 4000),
+        contentText: (geContent || geSample || geDescAr || geTitleAr).slice(0, 25000),
+        isPaid: finalIsPaid,
+        priceEgp: finalPrice,
+      };
+
+      if (editingGermanId) {
+        if (editingGermanAuthorUid === 'starter') {
+          await setDoc(doc(db, 'german_booklets', editingGermanId), {
+            ...basePayload,
+            ...(cleanCover ? { coverUrl: cleanCover } : {}),
+            ...(geFileName ? { fileName: geFileName.slice(0, 180) } : {}),
+            ...(geFileDataUrl ? { fileDataUrl: geFileDataUrl.slice(0, 920000) } : {}),
+            ...(validExternal ? { externalUrl: validExternal } : {}),
+            authorUid: user.uid,
+            createdAt: serverTimestamp(),
+          });
+        } else {
+          await updateDoc(doc(db, 'german_booklets', editingGermanId), {
+            ...basePayload,
+            coverUrl: cleanCover ? cleanCover : deleteField(),
+            fileName: geFileName ? geFileName.slice(0, 180) : deleteField(),
+            fileDataUrl: geFileDataUrl ? geFileDataUrl.slice(0, 920000) : deleteField(),
+            externalUrl: validExternal ? validExternal : deleteField(),
+          });
+        }
+        resetGermanForm();
+        setFeedback(
+          lang === 'ar'
+            ? 'تم تحديث مذكرة المحادثات الألمانية بنجاح!'
+            : 'German conversation booklet updated!'
+        );
+      } else {
+        await addDoc(collection(db, 'german_booklets'), {
+          ...basePayload,
+          ...(cleanCover ? { coverUrl: cleanCover } : {}),
+          ...(geFileName ? { fileName: geFileName.slice(0, 180) } : {}),
+          ...(geFileDataUrl ? { fileDataUrl: geFileDataUrl.slice(0, 920000) } : {}),
+          ...(validExternal ? { externalUrl: validExternal } : {}),
+          authorUid: user.uid,
+          createdAt: serverTimestamp(),
+        });
+        resetGermanForm();
+        setFeedback(
+          lang === 'ar'
+            ? 'تمت إضافة ونشر مذكرة المحادثات الألمانية بنجاح!'
+            : 'German conversation booklet published!'
+        );
+      }
+    } catch (err) {
+      handleFirestoreError(
+        err,
+        editingGermanId ? OperationType.UPDATE : OperationType.CREATE,
+        editingGermanId ? `german_booklets/${editingGermanId}` : 'german_booklets'
       );
     } finally {
       setBusy(false);
@@ -1651,6 +1851,9 @@ export function AdminDashboardModal({
       } else if (targetType === 'paper') {
         const pp = papers.find((p) => p.id === targetId);
         if (pp) targetTitle = lang === 'ar' ? pp.titleAr : pp.titleEn;
+      } else if (targetType === 'german_booklet') {
+        const gb = germanBooklets.find((b) => b.id === targetId);
+        if (gb) targetTitle = lang === 'ar' ? gb.titleAr : gb.titleEn;
       }
 
       const newCode = generateRandomActivationCode('LC');
@@ -1869,6 +2072,7 @@ export function AdminDashboardModal({
                     ['quizbank', lang === 'ar' ? 'بنك الأسئلة والاشتراكات' : 'Question Bank & Subs'],
                     ['courses', lang === 'ar' ? 'الكورسات (Affiliate)' : 'Affiliate Courses'],
                     ['stories', lang === 'ar' ? 'القصص' : 'Stories'],
+                    ['german', lang === 'ar' ? `مذكرات الألماني (${germanBooklets.length})` : `German Booklets (${germanBooklets.length})`],
                     ['papers', lang === 'ar' ? `الأوراق والكتب (${papers.length})` : `Papers & Books (${papers.length})`],
                     ['news', lang === 'ar' ? 'الأخبار' : 'News'],
                     ['links', lang === 'ar' ? 'روابط البوستات' : 'Post Links'],
@@ -2938,6 +3142,313 @@ export function AdminDashboardModal({
                         <button
                           type="button"
                           onClick={() => handleDeleteDoc('stories', story.id)}
+                          className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {tab === 'german' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <form
+                  onSubmit={handleSaveGermanBooklet}
+                  className="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-slate-900">
+                      {editingGermanId
+                        ? lang === 'ar'
+                          ? 'تعديل مذكرة محادثات ألماني'
+                          : 'Edit German Booklet'
+                        : lang === 'ar'
+                        ? 'إضافة مذكرة محادثات ألماني ↔ عربي'
+                        : 'Add German-Arabic Conversation Booklet'}
+                    </h3>
+                    {editingGermanId && (
+                      <button
+                        type="button"
+                        onClick={resetGermanForm}
+                        className="text-xs font-semibold text-rose-700 hover:underline"
+                      >
+                        {lang === 'ar' ? 'إلغاء التعديل' : 'Cancel Edit'}
+                      </button>
+                    )}
+                  </div>
+
+                  <input
+                    type="text"
+                    required
+                    placeholder={lang === 'ar' ? 'عنوان المذكرة بالعربية' : 'Arabic Title'}
+                    value={geTitleAr}
+                    onChange={(e) => setGeTitleAr(e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    placeholder={lang === 'ar' ? 'العنوان بالإنجليزية أو الألمانية (اختياري)' : 'English / German Title'}
+                    value={geTitleEn}
+                    onChange={(e) => setGeTitleEn(e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                  />
+                  <div className="grid grid-cols-2 gap-3">
+                    <input
+                      type="text"
+                      required
+                      value={geLevel}
+                      onChange={(e) => setGeLevel(e.target.value)}
+                      placeholder={lang === 'ar' ? 'المستوى (مثال: A1 · مبتدئ)' : 'Level (e.g. A1)'}
+                      className="px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={geTopicAr}
+                      onChange={(e) => {
+                        setGeTopicAr(e.target.value);
+                        if (!editingGermanId) setGeTopicEn(e.target.value);
+                      }}
+                      placeholder={lang === 'ar' ? 'الموضوع (سفر، مطعم...)' : 'Topic (Arabic)'}
+                      className="px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                    />
+                  </div>
+                  <textarea
+                    rows={2}
+                    placeholder={lang === 'ar' ? 'وصف المذكرة وعدد المواقف' : 'Short description'}
+                    value={geDescAr}
+                    onChange={(e) => {
+                      setGeDescAr(e.target.value);
+                      if (!editingGermanId) setGeDescEn(e.target.value);
+                    }}
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                  />
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-slate-700">
+                      {lang === 'ar'
+                        ? 'عينة المعاينة المجانية (كل سطر: الجملة بالألماني | النطق بالعربي | الترجمة)'
+                        : 'Free preview lines (German | Pronunciation | Arabic per line)'}
+                    </label>
+                    <textarea
+                      rows={3}
+                      dir="auto"
+                      value={geSample}
+                      onChange={(e) => setGeSample(e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                    />
+                  </div>
+                  <textarea
+                    rows={4}
+                    placeholder={
+                      lang === 'ar'
+                        ? 'محتوى المذكرة الكامل للطباعة (أو ارفعي ملف PDF بالأسفل)'
+                        : 'Full printable booklet text (or upload PDF below)'
+                    }
+                    value={geContent}
+                    onChange={(e) => setGeContent(e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                  />
+
+                  {/* Cover upload */}
+                  <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-800">
+                        {lang === 'ar' ? 'غلاف المذكرة (اختياري)' : 'Cover Image (Optional)'}
+                      </span>
+                      {geCoverUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setGeCoverUrl('')}
+                          className="text-[11px] font-semibold text-rose-600 hover:underline"
+                        >
+                          {lang === 'ar' ? 'إزالة' : 'Remove'}
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {geCoverUrl ? (
+                        <img
+                          src={geCoverUrl}
+                          alt="German cover preview"
+                          className="w-16 h-14 object-cover rounded-lg border border-slate-200 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-16 h-14 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[10px] text-slate-400 shrink-0">
+                          DE ↔ AR
+                        </div>
+                      )}
+                      <label className="flex-1 flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-sky-900 bg-sky-50 border border-dashed border-sky-300 rounded-lg cursor-pointer hover:bg-sky-100">
+                        <ImagePlus className="w-4 h-4 shrink-0" />
+                        <span>{lang === 'ar' ? 'رفع غلاف من جهازك' : 'Upload Cover'}</span>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          onChange={(e) => {
+                            handleGermanCoverUpload(e.target.files?.[0]);
+                            e.currentTarget.value = '';
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Pricing */}
+                  <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-800">
+                        {lang === 'ar' ? 'التسعير' : 'Pricing'}
+                      </span>
+                      <div className="inline-flex p-0.5 bg-slate-100 rounded-lg">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGePaid(false);
+                            setGePrice(0);
+                          }}
+                          className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
+                            !gePaid ? 'bg-emerald-700 text-white' : 'text-slate-600'
+                          }`}
+                        >
+                          {lang === 'ar' ? 'مجاني' : 'Free'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGePaid(true);
+                            if (gePrice <= 0) setGePrice(70);
+                          }}
+                          className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
+                            gePaid ? 'bg-amber-600 text-white' : 'text-slate-600'
+                          }`}
+                        >
+                          {lang === 'ar' ? 'مدفوع' : 'Paid'}
+                        </button>
+                      </div>
+                    </div>
+                    {gePaid && (
+                      <div className="flex items-center gap-2 pt-1">
+                        <label className="text-xs font-medium text-slate-600 shrink-0">
+                          {lang === 'ar' ? 'السعر (ج.م):' : 'Price (EGP):'}
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={100000}
+                          value={gePrice}
+                          onChange={(e) => setGePrice(Number(e.target.value))}
+                          className="w-28 px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg font-mono-num"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <label className="flex items-center gap-2 px-3 py-2 text-xs bg-white border border-dashed border-slate-300 rounded-lg cursor-pointer hover:bg-slate-50">
+                    <Upload className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    <span className="truncate">
+                      {geFileName || (lang === 'ar' ? 'رفع ملف PDF للمذكرة (حتى 650 كيلوبايت)' : 'Attach PDF (up to 650KB)')}
+                    </span>
+                    <input
+                      type="file"
+                      className="hidden"
+                      onChange={(e) =>
+                        handleFileRead(e.target.files?.[0], (n, d) => {
+                          setGeFileName(n);
+                          setGeFileDataUrl(d);
+                        })
+                      }
+                    />
+                  </label>
+                  <input
+                    type="url"
+                    dir="ltr"
+                    placeholder={
+                      lang === 'ar'
+                        ? 'أو رابط Google Drive للملفات الكبيرة (https://drive.google.com/...)'
+                        : 'Or Google Drive link (https://...)'
+                    }
+                    value={geExternalUrl}
+                    onChange={(e) => setGeExternalUrl(e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg font-mono-num"
+                  />
+
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="w-full px-4 py-2.5 text-xs font-semibold bg-sky-900 text-white rounded-lg hover:bg-sky-800"
+                  >
+                    {editingGermanId
+                      ? lang === 'ar'
+                        ? 'حفظ التعديلات'
+                        : 'Save Changes'
+                      : lang === 'ar'
+                      ? 'نشر مذكرة الألماني'
+                      : 'Publish Booklet'}
+                  </button>
+                </form>
+
+                <div className="lg:col-span-7 divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden max-h-[640px] overflow-y-auto">
+                  {germanBooklets.map((booklet) => (
+                    <div
+                      key={booklet.id}
+                      className="p-3.5 flex items-center justify-between gap-3 bg-white"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {booklet.coverUrl ? (
+                          <img
+                            src={booklet.coverUrl}
+                            alt={lang === 'ar' ? booklet.titleAr : booklet.titleEn}
+                            className="w-12 h-14 rounded-lg object-cover border border-slate-200 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-12 h-14 rounded-lg bg-slate-900 text-amber-300 flex items-center justify-center text-[10px] font-bold shrink-0">
+                            DE-AR
+                          </div>
+                        )}
+                        <div className="min-w-0 space-y-1">
+                          <p className="text-sm font-semibold text-slate-900 truncate">
+                            {lang === 'ar' ? booklet.titleAr : booklet.titleEn}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {booklet.levelLabel} · {lang === 'ar' ? booklet.topicAr : booklet.topicEn} ·{' '}
+                            <span
+                              className={
+                                booklet.isPaid && booklet.priceEgp > 0
+                                  ? 'font-semibold text-amber-700'
+                                  : 'font-semibold text-emerald-700'
+                              }
+                            >
+                              {booklet.isPaid && booklet.priceEgp > 0
+                                ? `${booklet.priceEgp} EGP`
+                                : lang === 'ar'
+                                ? 'مجاني'
+                                : 'Free'}
+                            </span>
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleStartEditGerman(booklet)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-lg"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>{lang === 'ar' ? 'تعديل' : 'Edit'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleDeleteDoc(
+                              'german_booklets',
+                              booklet.id,
+                              booklet.authorUid === 'starter'
+                            )
+                          }
                           className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -4333,6 +4844,13 @@ export function AdminDashboardModal({
                         noteEn: 'Free excerpt preview + full story unlock',
                       },
                       {
+                        key: 'german-booklets',
+                        titleAr: 'مذكرات المحادثات الألمانية المترجمة بالعربي',
+                        titleEn: 'German-to-Arabic Conversation Booklets',
+                        noteAr: 'معاينة مجانية بالنطق الألماني + شراء المذكرة الكاملة',
+                        noteEn: 'Free German audio dialogue preview + full booklet unlock',
+                      },
+                      {
                         key: 'iq-tests',
                         titleAr: 'اختبارات الذكاء والشخصية والذاكرة (مجاني 100%)',
                         titleEn: 'IQ, Psych & Visual Memory (100% Free)',
@@ -4702,6 +5220,14 @@ export function AdminDashboardModal({
                         .map((pp) => (
                           <option key={pp.id} value={`paper:${pp.id}`}>
                             [{lang === 'ar' ? 'كتاب/ورقة' : 'Book/Paper'}] {lang === 'ar' ? pp.titleAr : pp.titleEn}
+                          </option>
+                        ))}
+                      {germanBooklets
+                        .filter((gb) => gb.isPaid)
+                        .map((gb) => (
+                          <option key={gb.id} value={`german_booklet:${gb.id}`}>
+                            [{lang === 'ar' ? 'مذكرة ألماني' : 'German Booklet'}]{' '}
+                            {lang === 'ar' ? gb.titleAr : gb.titleEn}
                           </option>
                         ))}
                     </select>

@@ -151,6 +151,37 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidGermanBooklet(data) {
+      return data.keys().hasAll([
+          'titleEn', 'titleAr', 'levelLabel', 'topicEn', 'topicAr',
+          'descriptionEn', 'descriptionAr', 'sampleDialogue', 'contentText',
+          'isPaid', 'priceEgp', 'authorUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'titleEn', 'titleAr', 'levelLabel', 'topicEn', 'topicAr',
+          'descriptionEn', 'descriptionAr', 'sampleDialogue', 'contentText',
+          'coverUrl', 'fileName', 'fileDataUrl', 'externalUrl', 'isPaid', 'priceEgp',
+          'authorUid', 'createdAt'
+        ])
+        && data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 160
+        && data.titleAr is string && data.titleAr.size() >= 2 && data.titleAr.size() <= 160
+        && data.levelLabel is string && data.levelLabel.size() >= 2 && data.levelLabel.size() <= 60
+        && data.topicEn is string && data.topicEn.size() >= 2 && data.topicEn.size() <= 80
+        && data.topicAr is string && data.topicAr.size() >= 2 && data.topicAr.size() <= 80
+        && data.descriptionEn is string && data.descriptionEn.size() <= 1000
+        && data.descriptionAr is string && data.descriptionAr.size() <= 1000
+        && data.sampleDialogue is string && data.sampleDialogue.size() <= 4000
+        && data.contentText is string && data.contentText.size() <= 25000
+        && (!data.keys().hasAny(['coverUrl']) || (data.coverUrl is string && data.coverUrl.size() <= 120000))
+        && (!data.keys().hasAny(['fileName']) || (data.fileName is string && data.fileName.size() <= 180))
+        && (!data.keys().hasAny(['fileDataUrl']) || (data.fileDataUrl is string && data.fileDataUrl.size() <= 920000))
+        && (!data.keys().hasAny(['externalUrl']) || (data.externalUrl is string && data.externalUrl.size() >= 8 && data.externalUrl.size() <= 500 && data.externalUrl.matches('^https://.*')))
+        && data.isPaid is bool
+        && data.priceEgp is number && data.priceEgp >= 0 && data.priceEgp <= 100000
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
     function isValidNews(data) {
       return data.keys().hasAll([
           'titleEn', 'titleAr', 'bodyEn', 'bodyAr',
@@ -203,7 +234,7 @@ service cloud.firestore {
           'itemType', 'itemTitle', 'amountEgp', 'customerName',
           'customBrandingName', 'instapayRef', 'status', 'ownerUid', 'createdAt'
         ])
-        && data.itemType in ['activity', 'worksheet', 'worksheet_pack', 'exam', 'story', 'whitelabel', 'certificate', 'paper', 'quiz_term']
+        && data.itemType in ['activity', 'worksheet', 'worksheet_pack', 'exam', 'story', 'whitelabel', 'certificate', 'paper', 'quiz_term', 'german_booklet']
         && data.itemTitle is string && data.itemTitle.size() >= 2 && data.itemTitle.size() <= 180
         && data.amountEgp is number && data.amountEgp >= 0 && data.amountEgp <= 100000
         && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
@@ -386,7 +417,7 @@ service cloud.firestore {
         ])
         && isValidId(data.code)
         && data.code.size() >= 4 && data.code.size() <= 64
-        && data.targetType in ['resource', 'pack', 'story', 'paper', 'all_paid']
+        && data.targetType in ['resource', 'pack', 'story', 'paper', 'german_booklet', 'all_paid']
         && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
         && data.targetTitle is string && data.targetTitle.size() >= 1 && data.targetTitle.size() <= 180
         && (!data.keys().hasAny(['note']) || (data.note is string && data.note.size() <= 160))
@@ -500,6 +531,23 @@ service cloud.firestore {
           'previewExcerpt', 'coverUrl', 'isPaid', 'priceEgp', 'fileName', 'fileDataUrl', 'externalUrl'
         ]);
       allow delete: if isValidId(storyId) && isAdmin();
+    }
+
+    match /german_booklets/{bookletId} {
+      allow get: if isValidId(bookletId);
+      allow list: if true;
+      allow create: if isValidId(bookletId) && isAdmin() && isValidGermanBooklet(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(bookletId) && isAdmin() && isValidGermanBooklet(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleEn', 'titleAr', 'levelLabel', 'topicEn', 'topicAr',
+          'descriptionEn', 'descriptionAr', 'sampleDialogue', 'contentText',
+          'coverUrl', 'fileName', 'fileDataUrl', 'externalUrl', 'isPaid', 'priceEgp'
+        ]);
+      allow delete: if isValidId(bookletId) && isAdmin();
     }
 
     match /official_papers/{paperId} {
