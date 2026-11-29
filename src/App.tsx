@@ -2,24 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowUp,
   BookOpen,
-  Brain,
   CheckCircle2,
-  Code2,
-  Compass,
   Download,
   FileText,
-  Gamepad2,
-  Globe,
   GraduationCap,
+  Home,
   KeyRound,
   Lock,
   Newspaper,
   Play,
   SlidersHorizontal,
   Stamp,
-  Users,
   X,
 } from 'lucide-react';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
@@ -93,7 +87,8 @@ import {
   trackSessionVisitOnce,
   type UnlockedState,
 } from './utils/analyticsAndUnlock';
-import { Header } from './components/Header';
+import { Header, type AppView } from './components/Header';
+import { PortalHomeHub } from './components/PortalHomeHub';
 import { PaymentModal } from './components/PaymentModal';
 import { InteractiveQuizModal } from './components/InteractiveQuizModal';
 import { CertificateStudio } from './components/CertificateStudio';
@@ -110,6 +105,27 @@ import { DecisionLabSection } from './components/DecisionLabSection';
 import { GermanConversationsSection } from './components/GermanConversationsSection';
 import { AboutAndContactSection } from './components/AboutAndContactSection';
 import { AdminDashboardModal, type AdminTab } from './components/AdminDashboardModal';
+
+const SECTION_TO_VIEW: Record<string, AppView> = {
+  grades: 'curriculum',
+  'worksheet-library': 'curriculum',
+  'papers-news': 'curriculum',
+  'classroom-gallery': 'curriculum',
+  stories: 'library',
+  'german-booklets': 'library',
+  'english-games': 'kids',
+  'coding-game': 'kids',
+  'iq-tests': 'kids',
+  'decision-lab': 'kids',
+  'quiz-builder': 'teachers',
+  'teacher-studio': 'teachers',
+  certificates: 'teachers',
+  courses: 'teachers',
+  about: 'home',
+  contact: 'home',
+  'affiliate-disclosure': 'home',
+  top: 'home',
+};
 
 export default function App() {
   const [lang, setLang] = useState<Lang>('ar');
@@ -199,14 +215,39 @@ export default function App() {
     return params.get('quiz');
   });
 
+  const [activeView, setActiveView] = useState<AppView>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const targetId =
+      params.get('go') || params.get('section') || window.location.hash.replace(/^#/, '');
+    if (targetId && SECTION_TO_VIEW[targetId]) {
+      return SECTION_TO_VIEW[targetId];
+    }
+    return 'home';
+  });
+
   const labels = t(lang);
   const isAdmin = Boolean(user && user.emailVerified && user.email === ADMIN_EMAIL);
 
+  const navigateToView = (view: AppView) => {
+    setActiveView(view);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const scrollToTargetSection = (sectionId: string) => {
-    const el = document.getElementById(sectionId);
-    if (!el) return;
-    const top = el.getBoundingClientRect().top + window.scrollY - 76;
-    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    const targetView = SECTION_TO_VIEW[sectionId];
+    const performScroll = () => {
+      const el = document.getElementById(sectionId);
+      if (!el) return;
+      const top = el.getBoundingClientRect().top + window.scrollY - 76;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    };
+
+    if (targetView && targetView !== activeView) {
+      setActiveView(targetView);
+      setTimeout(performScroll, 90);
+      return;
+    }
+    performScroll();
   };
 
   // Support direct social-post links like ?go=stories, ?go=iq-tests, ?go=coding-game, or #hash
@@ -217,8 +258,16 @@ export default function App() {
       params.get('go') || params.get('section') || window.location.hash.replace(/^#/, '');
     if (!targetId) return;
 
+    const targetView = SECTION_TO_VIEW[targetId];
+    if (targetView) {
+      setActiveView(targetView);
+    }
+
     const timer = setTimeout(() => {
-      scrollToTargetSection(targetId);
+      const el = document.getElementById(targetId);
+      if (!el) return;
+      const top = el.getBoundingClientRect().top + window.scrollY - 76;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
     }, 180);
     return () => clearTimeout(timer);
   }, [cloudLoaded, sharedPrepId, sharedQuizId]);
@@ -230,7 +279,8 @@ export default function App() {
     };
     window.addEventListener('hashchange', handleHash);
     return () => window.removeEventListener('hashchange', handleHash);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeView]);
 
   // Keep HTML dir & lang synchronized
   useEffect(() => {
@@ -962,6 +1012,19 @@ export default function App() {
       <div className="min-h-screen bg-slate-50 text-slate-900">
         <Header
           lang={lang}
+          onToggleLang={() => setLang(lang === 'ar' ? 'en' : 'ar')}
+          activeView="teachers"
+          onNavigateView={(v) => {
+            window.history.replaceState({}, '', '/');
+            setSharedQuizId(null);
+            navigateToView(v);
+          }}
+          onNavigateSection={(id) => {
+            window.history.replaceState({}, '', '/');
+            setSharedQuizId(null);
+            scrollToTargetSection(id);
+          }}
+          logoDataUrl={settings.logoDataUrl}
           user={user}
           isAdmin={isAdmin}
           onOpenAdmin={() => setAdminOpen(true)}
@@ -985,6 +1048,19 @@ export default function App() {
       <div className="min-h-screen bg-slate-50 text-slate-900">
         <Header
           lang={lang}
+          onToggleLang={() => setLang(lang === 'ar' ? 'en' : 'ar')}
+          activeView="teachers"
+          onNavigateView={(v) => {
+            window.history.replaceState({}, '', '/');
+            setSharedPrepId(null);
+            navigateToView(v);
+          }}
+          onNavigateSection={(id) => {
+            window.history.replaceState({}, '', '/');
+            setSharedPrepId(null);
+            scrollToTargetSection(id);
+          }}
+          logoDataUrl={settings.logoDataUrl}
           user={user}
           isAdmin={isAdmin}
           onOpenAdmin={() => setAdminOpen(true)}
@@ -1007,249 +1083,32 @@ export default function App() {
     <div id="top" className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       <Header
         lang={lang}
+        onToggleLang={() => setLang(lang === 'ar' ? 'en' : 'ar')}
+        activeView={activeView}
+        onNavigateView={navigateToView}
+        onNavigateSection={scrollToTargetSection}
+        logoDataUrl={settings.logoDataUrl}
         user={user}
         isAdmin={isAdmin}
         onOpenAdmin={() => setAdminOpen(true)}
         onSignIn={handleSignIn}
       />
 
-      {/* Workspace Language & Editorial Bar */}
-      <div className="bg-slate-50/80 border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-xs text-slate-600">
-            {settings.logoDataUrl && (
-              <img
-                src={settings.logoDataUrl}
-                alt={lang === 'ar' ? settings.academyNameAr : settings.academyNameEn}
-                referrerPolicy="no-referrer"
-                className="h-6 w-auto max-w-[88px] object-contain rounded shrink-0"
-              />
-            )}
-            <span className="font-semibold text-slate-900">
-              {lang === 'ar' ? settings.academyNameAr : settings.academyNameEn}
-            </span>
-            <span className="hidden sm:inline text-slate-300" aria-hidden="true">|</span>
-            <span className="hidden sm:inline text-slate-500">
-              {lang === 'ar'
-                ? 'بيئة تعليمية متخصصة لمناهج اللغة الإنجليزية من التأسيس حتى الثانوي'
-                : 'Curriculum-aligned English learning & classroom prep portal'}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                setCodeModalFeedback(null);
-                setCodeModalOpen(true);
-              }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
-                unlockedState.allPaid || unlockedState.ids.length > 0
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
-                  : 'bg-white border-slate-200 text-slate-800 hover:border-sky-800 hover:text-sky-900'
-              }`}
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              <span>{lang === 'ar' ? 'تفعيل بكود' : 'Redeem Code'}</span>
-              {(unlockedState.allPaid || unlockedState.ids.length > 0) && (
-                <span className="text-[11px] text-emerald-700 font-mono-num">
-                  ·{' '}
-                  {unlockedState.allPaid
-                    ? (() => {
-                        const remDays = getRemainingDays(unlockedState.allPaidExpiresAtMs);
-                        if (remDays !== null) {
-                          return lang === 'ar' ? `شامل (${remDays} يوم)` : `VIP (${remDays}d)`;
-                        }
-                        return lang === 'ar' ? 'شامل' : 'VIP';
-                      })()
-                    : unlockedState.ids.length}
-                </span>
-              )}
-            </button>
-
-            <div className="flex items-center gap-1.5">
-              <Globe className="w-3.5 h-3.5 text-slate-500" />
-              <div className="inline-flex items-center p-0.5 bg-white rounded-lg border border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setLang('ar')}
-                  className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                    lang === 'ar' ? 'bg-sky-900 text-white' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  العربية
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLang('en')}
-                  className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                    lang === 'en' ? 'bg-sky-900 text-white' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  English
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Non-Destructive Visitor Role Switcher (Highlights Top Tools Without Hiding Anything) */}
-          <div className="w-full pt-2 mt-0.5 border-t border-slate-200/80 flex flex-col gap-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs text-slate-600">
-                <Users className="w-3.5 h-3.5 text-sky-900 shrink-0" />
-                <span className="font-semibold text-slate-800">
-                  {lang === 'ar' ? 'توجيه سريع حسب دورك:' : 'Quick Role Spotlight:'}
-                </span>
-                <span className="hidden md:inline text-slate-500">
-                  {lang === 'ar'
-                    ? 'اختاري دورك للوصول لأهم أدواتك أولاً مع بقاء كل الأقسام مفتوحة'
-                    : 'Highlights your top tools while keeping every section visible'}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1 p-1 bg-white border border-slate-200 rounded-lg">
-                {(
-                  [
-                    ['all', lang === 'ar' ? 'عرض الكل' : 'All Sections'],
-                    ['teacher', lang === 'ar' ? 'أنا معلم' : 'Teacher'],
-                    ['parent', lang === 'ar' ? 'أنا ولي أمر' : 'Parent'],
-                    ['student', lang === 'ar' ? 'أنا طالب' : 'Student'],
-                  ] as const
-                ).map(([roleKey, roleLabel]) => (
-                  <button
-                    key={roleKey}
-                    type="button"
-                    onClick={() => handleSelectRole(roleKey)}
-                    className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                      visitorRole === roleKey
-                        ? 'bg-sky-900 text-white'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                    }`}
-                  >
-                    {roleLabel}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {visitorRole !== 'all' && (
-              <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <p className="text-xs font-bold text-sky-900">
-                    {visitorRole === 'teacher'
-                      ? lang === 'ar'
-                        ? 'أقسام مقترحة للمعلم — مع بقاء كل باقي الأقسام متاحة بالأسفل'
-                        : 'Recommended for Teachers — all other sections remain open below'
-                      : visitorRole === 'parent'
-                      ? lang === 'ar'
-                        ? 'أقسام مقترحة لولي الأمر — مع بقاء كل باقي الأقسام متاحة بالأسفل'
-                        : 'Recommended for Parents — all other sections remain open below'
-                      : lang === 'ar'
-                      ? 'أقسام مقترحة للطالب — مع بقاء كل باقي الأقسام متاحة بالأسفل'
-                      : 'Recommended for Students — all other sections remain open below'}
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    {lang === 'ar'
-                      ? 'تقدرين التبديل بين المعلم وولي الأمر أو عرض الكل في أي وقت بضغطة واحدة.'
-                      : 'Switch between Teacher, Parent, Student, or View All anytime in one click.'}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {(visitorRole === 'teacher'
-                    ? [
-                        { id: 'teacher-studio', ar: '1. استوديو التحضير والفيسبوك', en: '1. Teacher Prep Studio' },
-                        { id: 'quiz-builder', ar: '2. بنك الأسئلة والكويزات', en: '2. Quiz Bank & Builder' },
-                        { id: 'grades', ar: '3. الصفوف والأوراق الرسمية', en: '3. Grades & Preps' },
-                      ]
-                    : visitorRole === 'parent'
-                    ? [
-                        { id: 'worksheet-library', ar: '1. حزم التأسيس المرقّمة', en: '1. Foundation Packs' },
-                        { id: 'stories', ar: '2. القصص الإنجليزية المصوّرة', en: '2. Illustrated Stories' },
-                        { id: 'certificates', ar: '3. شهادات تشجيع الأبناء', en: '3. Recognition Certificates' },
-                      ]
-                    : [
-                        { id: 'grades', ar: '1. تدريب صفك التفاعلي', en: '1. Grade Practice Quizzes' },
-                        { id: 'english-games', ar: '2. ألعاب الإنجليزي والنطق', en: '2. English & Phonics Games' },
-                        { id: 'iq-tests', ar: '3. تحديات الذكاء والبرمجة', en: '3. IQ & Coding Games' },
-                      ]
-                  ).map((shortcut) => (
-                    <button
-                      key={shortcut.id}
-                      type="button"
-                      onClick={() => scrollToTargetSection(shortcut.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-900 bg-sky-50 border border-sky-200 rounded-lg hover:bg-sky-100 whitespace-nowrap shrink-0"
-                    >
-                      <span>{lang === 'ar' ? shortcut.ar : shortcut.en}</span>
-                      {lang === 'ar' ? <ArrowLeft className="w-3 h-3" /> : <ArrowRight className="w-3 h-3" />}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => handleSelectRole('all')}
-                    className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap"
-                  >
-                    {lang === 'ar' ? 'إغلاق التوجيه' : 'Clear'}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Quick-Jump Strip Across All Sections (Desktop + Mobile) */}
-          <div className="w-full flex items-center gap-2 overflow-x-auto pb-1 pt-1 border-t border-slate-200/70">
-            {[
-              { id: 'grades', ar: 'الصفوف', en: 'Grades' },
-              { id: 'worksheet-library', ar: 'حزم التأسيس والأوراق', en: 'Foundation Packs' },
-              { id: 'papers-news', ar: 'الكتب وأوراق المعلم', en: 'Books & Papers' },
-              { id: 'stories', ar: 'القصص', en: 'Stories' },
-              { id: 'german-booklets', ar: 'مذكرات الألماني', en: 'German DE-AR' },
-              { id: 'quiz-builder', ar: 'بنك الكويزات', en: 'Quiz Bank' },
-              { id: 'english-games', ar: 'ألعاب الإنجليزي', en: 'English Games' },
-              { id: 'iq-tests', ar: 'الذكاء', en: 'IQ Lab' },
-              { id: 'coding-game', ar: 'البرمجة', en: 'Coding' },
-              { id: 'decision-lab', ar: 'صنّاع القرار', en: 'Decision Lab' },
-              { id: 'teacher-studio', ar: 'تحضير المعلم', en: 'Studio' },
-              { id: 'courses', ar: 'الكورسات', en: 'Courses' },
-              { id: 'about', ar: 'عن الأكاديمية', en: 'About' },
-              { id: 'contact', ar: 'تواصل معنا', en: 'Contact' },
-            ].map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => scrollToTargetSection(item.id)}
-                className="px-3 py-1 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg hover:border-sky-800 hover:text-sky-900 whitespace-nowrap shrink-0"
-              >
-                {lang === 'ar' ? item.ar : item.en}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Term Offer Announcement Strip (Editable from Admin Settings, Auto-Locks After Duration) */}
-      {settings.termPromoEnabled !== false && (
-        <div className="bg-amber-50/85 border-b border-amber-200/90">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
-            <div className="space-y-0.5 min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-amber-950">
-                <span className="font-mono-num px-2 py-0.5 bg-amber-600 text-white rounded">
-                  {settings.quizTermPriceEgp ?? 120} {labels.egp} ·{' '}
-                  {settings.termPromoDurationDays ?? 120} {lang === 'ar' ? 'يوم' : 'Days'}
-                </span>
-                <span className="text-sm font-bold text-slate-900">
-                  {(lang === 'ar' ? settings.termPromoTitleAr : settings.termPromoTitleEn) ||
-                    (lang === 'ar'
-                      ? 'عرض الترم الكامل — افتحي بنك الأسئلة والاختبارات التفاعلية'
-                      : 'Full Term Pass — Unlock Question Bank & Live Quizzes')}
-                </span>
-              </div>
-              <p className="text-xs text-slate-700 leading-relaxed">
-                {(lang === 'ar' ? settings.termPromoSubtitleAr : settings.termPromoSubtitleEn) ||
+      {/* Term Offer Announcement Strip (Compact & Shown Cleanly on Home or Teachers) */}
+      {settings.termPromoEnabled !== false && (activeView === 'home' || activeView === 'teachers') && (
+        <div className="bg-amber-50/90 border-b border-amber-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-amber-950 min-w-0">
+              <span className="font-mono-num px-2 py-0.5 bg-amber-600 text-white font-bold rounded-md shrink-0">
+                {settings.quizTermPriceEgp ?? 120} {labels.egp} ·{' '}
+                {settings.termPromoDurationDays ?? 120} {lang === 'ar' ? 'يوم' : 'Days'}
+              </span>
+              <span className="font-bold text-slate-900 truncate">
+                {(lang === 'ar' ? settings.termPromoTitleAr : settings.termPromoTitleEn) ||
                   (lang === 'ar'
-                    ? 'اشتراك مرة واحدة طوال الترم يفتح كل اختبارات الطلاب وتصحيحهم التلقائي ثم يقفل تلقائياً بنهاية المدة.'
-                    : 'One term payment unlocks unlimited live student quizzes and auto-locks automatically when the term ends.')}
-              </p>
+                    ? 'عرض الترم الكامل — افتحي بنك الأسئلة والاختبارات التفاعلية'
+                    : 'Full Term Pass — Unlock Question Bank & Live Quizzes')}
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1272,17 +1131,17 @@ export default function App() {
                     extraNote: `Teacher Email: ${user.email || ''} | Teacher UID: ${user.uid} | Duration: ${termDays} days`,
                   });
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-sky-900 rounded-lg hover:bg-sky-800 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-sky-900 rounded-xl hover:bg-sky-800 whitespace-nowrap"
               >
                 <Lock className="w-3.5 h-3.5" />
                 <span>
                   {!user || !user.emailVerified
                     ? lang === 'ar'
-                      ? `سجّل دخول واشترك بالترم (${settings.quizTermPriceEgp ?? 120} ${labels.egp})`
-                      : `Sign In & Subscribe (${settings.quizTermPriceEgp ?? 120} ${labels.egp})`
+                      ? `اشتراك الترم (${settings.quizTermPriceEgp ?? 120} ${labels.egp})`
+                      : `Term Pass (${settings.quizTermPriceEgp ?? 120} ${labels.egp})`
                     : lang === 'ar'
-                    ? `اشترك بالترم الآن · ${settings.quizTermPriceEgp ?? 120} ${labels.egp}`
-                    : `Subscribe Term Pass · ${settings.quizTermPriceEgp ?? 120} ${labels.egp}`}
+                    ? `اشترك الآن · ${settings.quizTermPriceEgp ?? 120} ${labels.egp}`
+                    : `Subscribe · ${settings.quizTermPriceEgp ?? 120} ${labels.egp}`}
                 </span>
               </button>
 
@@ -1292,347 +1151,131 @@ export default function App() {
                   setCodeModalFeedback(null);
                   setCodeModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-amber-950 bg-white border border-amber-300 rounded-lg hover:bg-amber-100/70 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-950 bg-white border border-amber-300 rounded-xl hover:bg-amber-100/70 whitespace-nowrap"
               >
                 <KeyRound className="w-3.5 h-3.5" />
-                <span>{lang === 'ar' ? 'تفعيل بكود زمني' : 'Activate Timed Code'}</span>
+                <span>{lang === 'ar' ? 'تفعيل بكود' : 'Use Code'}</span>
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Hero Split */}
-      <section className="py-10 sm:py-16 bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
-            <div className="lg:col-span-7 flex flex-col justify-between space-y-7">
-              <div className="space-y-4">
-                <p className="text-xs font-bold tracking-wide text-sky-900 uppercase">
-                  {lang === 'ar'
-                    ? 'للمدارس والمعلمين وأولياء الأمور في مصر'
-                    : 'Built for Teachers, Classrooms & Students'}
-                </p>
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-slate-900 leading-[1.15] text-balance">
-                  {labels.heroTitle}
+      {/* Home Portal View (Compact, Sleek & Friendly) */}
+      {activeView === 'home' && (
+        <>
+          <PortalHomeHub
+            lang={lang}
+            settings={settings}
+            visitorRole={visitorRole}
+            onSelectRole={handleSelectRole}
+            unlockedState={unlockedState}
+            onOpenCodeModal={() => {
+              setCodeModalFeedback(null);
+              setCodeModalOpen(true);
+            }}
+            onNavigateView={navigateToView}
+            onNavigateSection={scrollToTargetSection}
+            counts={{
+              grades: GRADES.length,
+              resources: resources.length,
+              packs: packs.length,
+              papers: papers.length,
+              stories: stories.length,
+              germanBooklets: germanBooklets.length,
+              questionBank: questionBank.length,
+              courses: courses.length,
+            }}
+          />
+
+          <AboutAndContactSection lang={lang} settings={settings} />
+        </>
+      )}
+
+      {/* Sub-Page Top Return Bar (Shown on Focused Portal Views) */}
+      {activeView !== 'home' && (
+        <div className="bg-white border-b border-slate-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => navigateToView('home')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-white bg-sky-900 rounded-2xl shadow-[0_3px_0_0_#0c4a6e] hover:bg-sky-800 active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap shrink-0"
+              >
+                <Home className="w-4 h-4" />
+                <span>{lang === 'ar' ? 'الرجوع للصفحة الرئيسية' : 'Back to Home'}</span>
+              </button>
+
+              <div className="space-y-0.5">
+                <h1 className="text-base sm:text-lg font-extrabold text-slate-900">
+                  {activeView === 'curriculum'
+                    ? lang === 'ar'
+                      ? 'بوابة المناهج وحزم التأسيس وأوراق المعلم'
+                      : 'Curriculum, Foundation Packs & School Papers'
+                    : activeView === 'library'
+                    ? lang === 'ar'
+                      ? 'مكتبة القصص الإنجليزية ومذكرات الألماني'
+                      : 'Stories & German-Arabic Conversation Hub'
+                    : activeView === 'kids'
+                    ? lang === 'ar'
+                      ? 'نادي الألعاب والذكاء والبرمجة للأطفال'
+                      : 'Kids Play, Coding & IQ Adventure'
+                    : lang === 'ar'
+                    ? 'منصة المعلم والكويزات والشهادات والكورسات'
+                    : 'Teacher Quiz Studio, AI Certificates & Courses'}
                 </h1>
-                <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl">
-                  {labels.heroSubtitle}
+                <p className="text-xs text-slate-500">
+                  {lang === 'ar'
+                    ? 'تنقّل بسرعة داخل هذا القسم أو ارجع للرئيسية في أي وقت'
+                    : 'Jump directly inside this portal or return to Home anytime'}
                 </p>
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <a
-                    href="#grades"
-                    className="px-6 py-3 text-sm font-semibold text-white bg-sky-900 rounded-xl shadow-[0_3px_0_0_rgba(12,74,110,0.45)] hover:bg-sky-800 active:translate-y-px transition-all whitespace-nowrap"
-                  >
-                    {labels.heroPrimaryCta}
-                  </a>
-                  <a
-                    href="#teacher-studio"
-                    className="px-6 py-3 text-sm font-semibold text-slate-800 bg-white border border-slate-300 rounded-xl shadow-[0_2px_0_0_rgba(148,163,184,0.35)] hover:bg-slate-50 active:translate-y-px transition-all whitespace-nowrap"
-                  >
-                    {labels.heroSecondaryCta}
-                  </a>
-                </div>
-              </div>
-
-              {/* Editorial Hairline Learning Tracks Index (Clean non-boxed rhythm) */}
-              <div className="border border-slate-200 rounded-xl bg-slate-50/40 overflow-hidden">
-                <div className="px-4 py-2.5 bg-slate-100/70 border-b border-slate-200 flex items-center justify-between text-xs font-semibold text-slate-600">
-                  <span>
-                    {lang === 'ar' ? 'مسارات التعلّم المجانية بالمنصة' : 'Free Interactive Student Tracks'}
-                  </span>
-                  <span className="text-sky-900">
-                    {lang === 'ar' ? 'شهادات PDF فورية' : 'Includes PDF Certificates'}
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 divide-slate-200">
-                  <button
-                    type="button"
-                    onClick={() => scrollToTargetSection('english-games')}
-                    className="p-3.5 text-start hover:bg-white transition-colors flex items-center justify-between gap-3 sm:border-b sm:border-e border-slate-200 group"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <Gamepad2 className="w-4 h-4 text-amber-700 shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 truncate group-hover:text-sky-900">
-                          {lang === 'ar' ? 'ألعاب الإنجليزي والنطق' : 'English & Phonics Games'}
-                        </p>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {lang === 'ar' ? '3 فئات عمرية · استماع ومايك' : 'Ages 5–14 · Voice coach'}
-                        </p>
-                      </div>
-                    </div>
-                    {lang === 'ar' ? (
-                      <ArrowLeft className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-900 shrink-0" />
-                    ) : (
-                      <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-900 shrink-0" />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => scrollToTargetSection('decision-lab')}
-                    className="p-3.5 text-start hover:bg-white transition-colors flex items-center justify-between gap-3 sm:border-b border-slate-200 group"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <Compass className="w-4 h-4 text-sky-900 shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 truncate group-hover:text-sky-900">
-                          {lang === 'ar' ? 'مختبر صنّاع القرار والمبدعين' : 'Decision & Creator Lab'}
-                        </p>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {lang === 'ar' ? 'محاكاة مواقف + مهام برا الشاشة' : 'Scenarios & hands-on tasks'}
-                        </p>
-                      </div>
-                    </div>
-                    {lang === 'ar' ? (
-                      <ArrowLeft className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-900 shrink-0" />
-                    ) : (
-                      <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-900 shrink-0" />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => scrollToTargetSection('iq-tests')}
-                    className="p-3.5 text-start hover:bg-white transition-colors flex items-center justify-between gap-3 sm:border-e border-slate-200 group"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <Brain className="w-4 h-4 text-emerald-700 shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 truncate group-hover:text-sky-900">
-                          {lang === 'ar' ? 'اختبارات الذكاء والنفسية' : 'IQ & Memory Assessments'}
-                        </p>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {lang === 'ar' ? 'تقييم فوري وتحدي ذاكرة' : 'Instant cognitive report'}
-                        </p>
-                      </div>
-                    </div>
-                    {lang === 'ar' ? (
-                      <ArrowLeft className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-900 shrink-0" />
-                    ) : (
-                      <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-900 shrink-0" />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => scrollToTargetSection('coding-game')}
-                    className="p-3.5 text-start hover:bg-white transition-colors flex items-center justify-between gap-3 group"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <Code2 className="w-4 h-4 text-slate-800 shrink-0" />
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-900 truncate group-hover:text-sky-900">
-                          {lang === 'ar' ? 'مغامرة البرمجة للأطفال' : 'Kids English Coding Quest'}
-                        </p>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {lang === 'ar' ? 'تعلّم المنطق والأوامر بالإنجليزي' : 'Interactive logic puzzles'}
-                        </p>
-                      </div>
-                    </div>
-                    {lang === 'ar' ? (
-                      <ArrowLeft className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-900 shrink-0" />
-                    ) : (
-                      <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-sky-900 shrink-0" />
-                    )}
-                  </button>
-                </div>
               </div>
             </div>
 
-            <div className="lg:col-span-5 flex flex-col">
-              <figure className="h-full flex flex-col rounded-2xl overflow-hidden border border-slate-200 bg-slate-100">
-                <div className="aspect-[4/3] lg:flex-1 bg-gradient-to-br from-sky-900 to-slate-800 overflow-hidden">
-                  <img
-                    src={HERO_BANNER_IMAGE}
-                    alt={
-                      lang === 'ar'
-                        ? 'تلاميذ مصريون يشاركون بحماس في حصة اللغة الإنجليزية داخل الفصل الدراسي'
-                        : 'Egyptian students actively participating in an English classroom lesson'
-                    }
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover object-center"
-                  />
-                </div>
-                <figcaption className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 text-xs text-slate-600">
-                  <span className="font-medium text-slate-800">
-                    {lang === 'ar'
-                      ? 'تطبيق عملي داخل الفصول: تأسيس، ابتدائي، وإعدادي'
-                      : 'Real classroom engagement across Primary & Prep grades'}
-                  </span>
-                  <span className="font-mono-num text-[11px] text-slate-500 shrink-0">
-                    {GRADES.length} {labels.statGrades}
-                  </span>
-                </figcaption>
-              </figure>
-            </div>
-          </div>
-
-          {/* Architectural Hairline Stat Ledger */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x rtl:lg:divide-x-reverse divide-slate-200 border border-slate-200 rounded-xl bg-slate-50/70">
-            <div className="px-5 py-4">
-              <p className="text-2xl font-bold text-slate-900 font-mono-num">{GRADES.length}</p>
-              <p className="text-xs font-medium text-slate-600 mt-1">{labels.statGrades}</p>
-            </div>
-            <div className="px-5 py-4">
-              <p className="text-2xl font-bold text-slate-900 font-mono-num">{resources.length}</p>
-              <p className="text-xs font-medium text-slate-600 mt-1">{labels.statPreps}</p>
-            </div>
-            <div className="px-5 py-4">
-              <p className="text-2xl font-bold text-slate-900 font-mono-num">{stories.length}</p>
-              <p className="text-xs font-medium text-slate-600 mt-1">{labels.statStories}</p>
-            </div>
-            <div className="px-5 py-4">
-              <p className="text-2xl font-bold text-amber-700 font-mono-num">
-                {settings.aiCertificatePriceEgp} {labels.egp}
-              </p>
-              <p className="text-xs font-medium text-slate-600 mt-1">{labels.statCerts}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {(activeView === 'curriculum'
+                ? [
+                    { id: 'grades', ar: 'الصفوف والمناهج', en: 'Grades' },
+                    { id: 'worksheet-library', ar: 'حزم التأسيس المرقّمة', en: 'Foundation Packs' },
+                    { id: 'papers-news', ar: 'الكتب وأوراق المعلم', en: 'Books & Papers' },
+                    { id: 'classroom-gallery', ar: 'من داخل فصولنا', en: 'Classrooms' },
+                  ]
+                : activeView === 'library'
+                ? [
+                    { id: 'stories', ar: 'القصص الإنجليزية المصوّرة', en: 'English Stories' },
+                    { id: 'german-booklets', ar: 'مذكرات محادثات الألماني', en: 'German Booklets' },
+                  ]
+                : activeView === 'kids'
+                ? [
+                    { id: 'english-games', ar: 'ألعاب الإنجليزي والنطق', en: 'English Games' },
+                    { id: 'coding-game', ar: 'مغامرة البرمجة', en: 'Coding Quest' },
+                    { id: 'iq-tests', ar: 'اختبارات الذكاء', en: 'IQ Lab' },
+                    { id: 'decision-lab', ar: 'صنّاع القرار', en: 'Decision Lab' },
+                  ]
+                : [
+                    { id: 'quiz-builder', ar: 'بنك الكويزات', en: 'Quiz Bank' },
+                    { id: 'teacher-studio', ar: 'استوديو التحضير', en: 'Prep Studio' },
+                    { id: 'certificates', ar: 'شهادات التقدير', en: 'AI Certificates' },
+                    { id: 'courses', ar: 'كورسات المعلمين', en: 'Courses' },
+                  ]
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => scrollToTargetSection(sub.id)}
+                  className="px-3.5 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-sky-50 hover:text-sky-900 border border-slate-200 rounded-xl transition-colors whitespace-nowrap"
+                >
+                  {lang === 'ar' ? sub.ar : sub.en}
+                </button>
+              ))}
             </div>
           </div>
         </div>
-      </section>
+      )}
 
-      {/* Real Students in Classrooms Gallery */}
-      <section id="classroom-gallery" className="py-12 sm:py-16 bg-slate-50 border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="max-w-2xl space-y-2">
-              <p className="text-xs font-bold tracking-wide text-sky-900 uppercase">
-                {lang === 'ar' ? 'من داخل فصولنا' : 'Inside Our Classrooms'}
-              </p>
-              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 text-balance">
-                {lang === 'ar'
-                  ? 'تلاميذ حقيقيون يتعلّمون الإنجليزية خطوة بخطوة'
-                  : 'Real Students Practicing English Step by Step'}
-              </h2>
-            </div>
-            <p className="text-sm text-slate-600 max-w-md leading-relaxed">
-              {lang === 'ar'
-                ? 'من حصص الصوتيات للأطفال وحتى اختبارات التابلت وشهادات التفوق المدرسية، كل أداة في المنصة مصممة لواقع الفصل المصري.'
-                : 'From phonics flashcards for early learners to digital tablet quizzes and printed recognition awards.'}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
-            <article className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
-              <div className="aspect-[4/3] bg-slate-200 overflow-hidden">
-                <img
-                  src={CLASSROOM_PHONICS_IMAGE}
-                  alt={
-                    lang === 'ar'
-                      ? 'أطفال المرحلة الابتدائية يرتبون بطاقات الصوتيات الإنجليزية مع المعلمة'
-                      : 'Primary students sorting English phonics flashcards with their teacher'
-                  }
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-300"
-                />
-              </div>
-              <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                <div className="space-y-1.5">
-                  <p className="text-xs font-semibold text-amber-700">
-                    {lang === 'ar' ? 'تأسيس وروضة · 5–8 سنوات' : 'Early Phonics · Ages 5–8'}
-                  </p>
-                  <h3 className="text-base font-bold text-slate-900">
-                    {lang === 'ar' ? 'بطاقات الصوتيات وبناء الكلمات' : 'Hands-on Phonics & Word Building'}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    {lang === 'ar'
-                      ? 'أنشطة جماعية وحزم أوراق عمل مرقّمة لتثبيت الحروف والأصوات داخل الفصل والمنزل.'
-                      : 'Printable packs and guided sound-matching activities for small groups and home study.'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => scrollToTargetSection('worksheet-library')}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-900 hover:underline underline-offset-4 self-start"
-                >
-                  <span>{lang === 'ar' ? 'تصفح حزم التأسيس' : 'Browse Foundation Packs'}</span>
-                  {lang === 'ar' ? <ArrowLeft className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-            </article>
-
-            <article className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
-              <div className="aspect-[4/3] bg-slate-200 overflow-hidden">
-                <img
-                  src={STUDENT_TABLET_IMAGE}
-                  alt={
-                    lang === 'ar'
-                      ? 'طالب في المرحلة الإعدادية يحل اختبار إنجليزي تفاعلي على التابلت'
-                      : 'Middle school student practicing an interactive English quiz on a tablet'
-                  }
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-300"
-                />
-              </div>
-              <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                <div className="space-y-1.5">
-                  <p className="text-xs font-semibold text-sky-900">
-                    {lang === 'ar' ? 'كل الصفوف الدراسية · بنك الأسئلة' : 'All Grade Levels · Interactive Quizzes'}
-                  </p>
-                  <h3 className="text-base font-bold text-slate-900">
-                    {lang === 'ar' ? 'تدريب إلكتروني فوري بالتابلت والهاتف' : 'Self-Grading Tablet Practice'}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    {lang === 'ar'
-                      ? 'أسئلة قواعد ومفردات مرتبطة بوحدات المنهج مع نطق صوتي وتصحيح تلقائي للدرجات.'
-                      : 'Curriculum-aligned grammar and vocabulary drills with audio playback and instant scoring.'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => scrollToTargetSection('grades')}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-900 hover:underline underline-offset-4 self-start"
-                >
-                  <span>{lang === 'ar' ? 'جرّب أسئلة صفك الآن' : 'Practice Grade Quizzes'}</span>
-                  {lang === 'ar' ? <ArrowLeft className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-            </article>
-
-            <article className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
-              <div className="aspect-[4/3] bg-slate-200 overflow-hidden">
-                <img
-                  src={STUDENT_AWARD_IMAGE}
-                  alt={
-                    lang === 'ar'
-                      ? 'تلميذة متفوقة تحمل شهادة تقدير باللغة الإنجليزية بجانب معلمتها'
-                      : 'Proud student holding her printed English excellence certificate beside her teacher'
-                  }
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-300"
-                />
-              </div>
-              <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-                <div className="space-y-1.5">
-                  <p className="text-xs font-semibold text-emerald-700">
-                    {lang === 'ar' ? 'تكريم الطلاب · شهادات فورية' : 'Student Recognition · Printable Awards'}
-                  </p>
-                  <h3 className="text-base font-bold text-slate-900">
-                    {lang === 'ar' ? 'شهادات تفوق تشجع كل متعلّم' : 'Personalized Certificates That Inspire'}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    {lang === 'ar'
-                      ? 'شهادات مجانية عند إتمام الألعاب والاختبارات، أو استوديو تصميم احترافي بصورة الطالب للطباعة.'
-                      : 'Earn instant free certificates in games or craft a custom photo certificate ready to print.'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => scrollToTargetSection('certificates')}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-900 hover:underline underline-offset-4 self-start"
-                >
-                  <span>{lang === 'ar' ? 'افتح استوديو الشهادات' : 'Open Certificate Studio'}</span>
-                  {lang === 'ar' ? <ArrowLeft className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      {/* Section 1: Grades, Electronic Preps, Exams & Activities */}
+      {/* Section 1 (Curriculum View): Grades, Electronic Preps, Exams & Activities */}
+      {activeView === 'curriculum' && (
+        <>
       <section id="grades" className="py-16 sm:py-20 bg-slate-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -2018,8 +1661,13 @@ export default function App() {
         onJumpToPapers={() => scrollToTargetSection('papers-news')}
         onRequestPayment={(intent) => setPaymentIntent(intent)}
       />
+        </>
+      )}
 
-      {/* Section 2: Illustrated English Stories (Paid via InstaPay -> WhatsApp) */}
+      {/* Library View: Illustrated Stories + Paid German-to-Arabic Booklets */}
+      {activeView === 'library' && (
+        <>
+          {/* Section 2: Illustrated English Stories (Paid via InstaPay -> WhatsApp) */}
       <section id="stories" className="py-16 sm:py-20 bg-slate-50 border-t border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="max-w-3xl space-y-2.5">
@@ -2220,57 +1868,71 @@ export default function App() {
           setAdminOpen(true);
         }}
       />
+        </>
+      )}
 
-      {/* Section 3: AI Appreciation Certificates */}
-      <CertificateStudio
-        lang={lang}
-        settings={settings}
-        onOrderCertificate={(intent) => setPaymentIntent(intent)}
-      />
+      {/* Teachers View: Quiz Bank, Studio, AI Certificates & Partner Courses */}
+      {activeView === 'teachers' && (
+        <>
+          {/* Section 4: Question Bank & Term-Subscribed Teacher Quiz Studio */}
+          <TeacherQuizSection
+            lang={lang}
+            user={user}
+            isAdmin={isAdmin}
+            settings={settings}
+            questionBank={questionBank}
+            myQuizzes={myQuizzes}
+            attempts={quizAttempts}
+            subscription={mySubscription}
+            onRequireSignIn={handleSignIn}
+            onRequestPayment={(intent) => setPaymentIntent(intent)}
+            onPreviewStudentDemo={() => setSharedQuizId('demo_preview')}
+          />
 
-      {/* Section 4: Question Bank & Term-Subscribed Teacher Quiz Studio */}
-      <TeacherQuizSection
-        lang={lang}
-        user={user}
-        isAdmin={isAdmin}
-        settings={settings}
-        questionBank={questionBank}
-        myQuizzes={myQuizzes}
-        attempts={quizAttempts}
-        subscription={mySubscription}
-        onRequireSignIn={handleSignIn}
-        onRequestPayment={(intent) => setPaymentIntent(intent)}
-        onPreviewStudentDemo={() => setSharedQuizId('demo_preview')}
-      />
+          {/* Section 6: Teacher Lesson Prep Studio + Facebook Sharing */}
+          <TeacherPrepStudio lang={lang} user={user} settings={settings} onRequireSignIn={handleSignIn} />
 
-      {/* Section 5: Free Affiliate Courses for Teachers */}
-      <CoursesAffiliateSection
-        lang={lang}
-        courses={courses}
-        isAdmin={isAdmin}
-        onOpenAdminCourses={() => {
-          setAdminInitialTab('courses');
-          setAdminOpen(true);
-        }}
-      />
+          {/* Section 3: AI Appreciation Certificates */}
+          <CertificateStudio
+            lang={lang}
+            settings={settings}
+            onOrderCertificate={(intent) => setPaymentIntent(intent)}
+          />
 
-      {/* Section 5B: Free IQ & Cognitive Challenges (Kids & Adults) */}
-      <IqChallengeSection lang={lang} settings={settings} />
+          {/* Section 5: Free Affiliate Courses for Teachers */}
+          <CoursesAffiliateSection
+            lang={lang}
+            courses={courses}
+            isAdmin={isAdmin}
+            onOpenAdminCourses={() => {
+              setAdminInitialTab('courses');
+              setAdminOpen(true);
+            }}
+          />
+        </>
+      )}
 
-      {/* Section 5C: Interactive Kids Coding Adventure Game (CodeQuest) */}
-      <KidsCodingGameSection lang={lang} settings={settings} />
+      {/* Kids View: English Games, Coding Quest, IQ Lab & Decision Makers */}
+      {activeView === 'kids' && (
+        <>
+          {/* Section 5D: 4 Interactive English Learning Mini-Games (Free + Badges + PDF Certificate) */}
+          <EnglishGamesSection lang={lang} settings={settings} />
 
-      {/* Section 5D: 4 Interactive English Learning Mini-Games (Free + Badges + PDF Certificate) */}
-      <EnglishGamesSection lang={lang} settings={settings} />
+          {/* Section 5C: Interactive Kids Coding Adventure Game (CodeQuest) */}
+          <KidsCodingGameSection lang={lang} settings={settings} />
 
-      {/* Section 5E: Decision Makers & Creators Lab (Free + 3 Age Tiers + Safe Off-Screen Missions + PDF) */}
-      <DecisionLabSection lang={lang} settings={settings} />
+          {/* Section 5B: Free IQ & Cognitive Challenges (Kids & Adults) */}
+          <IqChallengeSection lang={lang} settings={settings} />
 
-      {/* Section 6: Teacher Lesson Prep Studio + Facebook Sharing */}
-      <TeacherPrepStudio lang={lang} user={user} settings={settings} onRequireSignIn={handleSignIn} />
+          {/* Section 5E: Decision Makers & Creators Lab (Free + 3 Age Tiers + Safe Off-Screen Missions + PDF) */}
+          <DecisionLabSection lang={lang} settings={settings} />
+        </>
+      )}
 
-      {/* Section 7: Official Papers & Simple News */}
-      <section id="papers-news" className="py-16 sm:py-20 bg-white border-t border-slate-200">
+      {/* Section 7 (Curriculum View): Official Papers & Simple News + Classroom Showcase */}
+      {activeView === 'curriculum' && (
+        <>
+          <section id="papers-news" className="py-16 sm:py-20 bg-white border-t border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10">
           {/* Official School Papers & Books */}
           <div className="lg:col-span-7 space-y-6">
@@ -2492,66 +2154,131 @@ export default function App() {
         </div>
       </section>
 
-      {/* About Us, Affiliate Transparency & Contact Us */}
-      <AboutAndContactSection lang={lang} settings={settings} />
-
-      {/* Editorial Platform Index */}
-      <section className="py-10 bg-slate-100 border-t border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row md:items-center justify-between gap-5">
-          <div className="space-y-1">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-sky-900" />
-              <span>
+      {/* Real Students in Classrooms Showcase (Inside Curriculum View) */}
+      <section id="classroom-gallery" className="py-12 sm:py-16 bg-slate-50 border-t border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="max-w-2xl space-y-2">
+              <p className="text-xs font-bold tracking-wide text-sky-900 uppercase">
+                {lang === 'ar' ? 'من داخل فصولنا' : 'Inside Our Classrooms'}
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 text-balance">
                 {lang === 'ar'
-                  ? 'دليل أقسام المنصة السريع:'
-                  : 'Platform Section Directory:'}
-              </span>
-            </h3>
-            <p className="text-xs text-slate-600">
+                  ? 'تلاميذ حقيقيون يتعلّمون الإنجليزية خطوة بخطوة'
+                  : 'Real Students Practicing English Step by Step'}
+              </h2>
+            </div>
+            <p className="text-sm text-slate-600 max-w-md leading-relaxed">
               {lang === 'ar'
-                ? 'انتقل مباشرة إلى أي قسم تعليمي أو تدريبي في الأكاديمية.'
-                : 'Jump directly to any curriculum resource, interactive lab, or teacher studio.'}
+                ? 'من حصص الصوتيات للأطفال وحتى اختبارات التابلت وشهادات التفوق المدرسية.'
+                : 'From phonics flashcards for early learners to digital tablet quizzes and printed recognition awards.'}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            {[
-              { id: 'classroom-gallery', ar: 'من داخل فصولنا', en: 'Classrooms' },
-              { id: 'grades', ar: 'الصفوف والتحضير', en: 'Grades & Preps' },
-              { id: 'worksheet-library', ar: 'حزم أوراق العمل', en: 'Worksheet Packs' },
-              { id: 'quiz-builder', ar: 'بنك الأسئلة والكويزات', en: 'Quiz Bank' },
-              { id: 'courses', ar: 'الكورسات', en: 'Courses' },
-              { id: 'english-games', ar: 'ألعاب الإنجليزي', en: 'English Games' },
-              { id: 'decision-lab', ar: 'صنّاع القرار والمبدعين', en: 'Decision Lab' },
-              { id: 'iq-tests', ar: 'اختبارات الذكاء', en: 'IQ & Psych Lab' },
-              { id: 'coding-game', ar: 'برمجة للأطفال', en: 'Kids Coding' },
-              { id: 'stories', ar: 'القصص الإنجليزية', en: 'Stories' },
-              { id: 'german-booklets', ar: 'مذكرات الألماني', en: 'German Booklets' },
-              { id: 'certificates', ar: 'استوديو الشهادات', en: 'Certificates' },
-              { id: 'teacher-studio', ar: 'استوديو المعلم', en: 'Teacher Studio' },
-              { id: 'about', ar: 'عن الأكاديمية', en: 'About Us' },
-              { id: 'contact', ar: 'تواصل معنا', en: 'Contact Us' },
-            ].map((sec) => (
-              <button
-                key={sec.id}
-                type="button"
-                onClick={() => scrollToTargetSection(sec.id)}
-                className="text-xs font-semibold text-slate-700 hover:text-sky-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap"
-              >
-                {lang === 'ar' ? sec.ar : sec.en}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-sky-900 rounded-lg hover:bg-sky-800 whitespace-nowrap"
-            >
-              <ArrowUp className="w-3.5 h-3.5" />
-              <span>{lang === 'ar' ? 'الرئيسية' : 'Top'}</span>
-            </button>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+            <article className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
+              <div className="aspect-[4/3] bg-slate-200 overflow-hidden">
+                <img
+                  src={CLASSROOM_PHONICS_IMAGE}
+                  alt={
+                    lang === 'ar'
+                      ? 'أطفال المرحلة الابتدائية يرتبون بطاقات الصوتيات الإنجليزية مع المعلمة'
+                      : 'Primary students sorting English phonics flashcards with their teacher'
+                  }
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-amber-700">
+                    {lang === 'ar' ? 'تأسيس وروضة · 5–8 سنوات' : 'Early Phonics · Ages 5–8'}
+                  </p>
+                  <h3 className="text-base font-bold text-slate-900">
+                    {lang === 'ar' ? 'بطاقات الصوتيات وبناء الكلمات' : 'Hands-on Phonics & Word Building'}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => scrollToTargetSection('worksheet-library')}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-900 hover:underline underline-offset-4 self-start"
+                >
+                  <span>{lang === 'ar' ? 'تصفح حزم التأسيس' : 'Browse Foundation Packs'}</span>
+                  {lang === 'ar' ? <ArrowLeft className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+            </article>
+
+            <article className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
+              <div className="aspect-[4/3] bg-slate-200 overflow-hidden">
+                <img
+                  src={STUDENT_TABLET_IMAGE}
+                  alt={
+                    lang === 'ar'
+                      ? 'طالب في المرحلة الإعدادية يحل اختبار إنجليزي تفاعلي على التابلت'
+                      : 'Middle school student practicing an interactive English quiz on a tablet'
+                  }
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-sky-900">
+                    {lang === 'ar' ? 'كل الصفوف الدراسية · بنك الأسئلة' : 'All Grade Levels · Interactive Quizzes'}
+                  </p>
+                  <h3 className="text-base font-bold text-slate-900">
+                    {lang === 'ar' ? 'تدريب إلكتروني فوري بالتابلت والهاتف' : 'Self-Grading Tablet Practice'}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => scrollToTargetSection('grades')}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-900 hover:underline underline-offset-4 self-start"
+                >
+                  <span>{lang === 'ar' ? 'جرّب أسئلة صفك الآن' : 'Practice Grade Quizzes'}</span>
+                  {lang === 'ar' ? <ArrowLeft className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+            </article>
+
+            <article className="bg-white border border-slate-200 rounded-2xl overflow-hidden flex flex-col">
+              <div className="aspect-[4/3] bg-slate-200 overflow-hidden">
+                <img
+                  src={STUDENT_AWARD_IMAGE}
+                  alt={
+                    lang === 'ar'
+                      ? 'تلميذة متفوقة تحمل شهادة تقدير باللغة الإنجليزية بجانب معلمتها'
+                      : 'Proud student holding her printed English excellence certificate beside her teacher'
+                  }
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold text-emerald-700">
+                    {lang === 'ar' ? 'تكريم الطلاب · شهادات فورية' : 'Student Recognition · Printable Awards'}
+                  </p>
+                  <h3 className="text-base font-bold text-slate-900">
+                    {lang === 'ar' ? 'شهادات تفوق تشجع كل متعلّم' : 'Personalized Certificates That Inspire'}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => scrollToTargetSection('certificates')}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-900 hover:underline underline-offset-4 self-start"
+                >
+                  <span>{lang === 'ar' ? 'افتح استوديو الشهادات' : 'Open Certificate Studio'}</span>
+                  {lang === 'ar' ? <ArrowLeft className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+            </article>
           </div>
         </div>
       </section>
+        </>
+      )}
 
       {/* Footer */}
       <footer className="mt-auto bg-slate-950 text-slate-300 py-10 border-t border-slate-800">
@@ -2573,30 +2300,34 @@ export default function App() {
             </div>
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <a
-                href="#about"
+              <button
+                type="button"
+                onClick={() => scrollToTargetSection('about')}
                 className="hover:text-white transition-colors whitespace-nowrap"
               >
                 {lang === 'ar' ? 'عن الأكاديمية' : 'About Us'}
-              </a>
-              <a
-                href="#contact"
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToTargetSection('contact')}
                 className="hover:text-white transition-colors whitespace-nowrap"
               >
                 {lang === 'ar' ? 'تواصل معنا' : 'Contact Us'}
-              </a>
-              <a
-                href="#courses"
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToTargetSection('courses')}
                 className="hover:text-white transition-colors whitespace-nowrap"
               >
                 {lang === 'ar' ? 'الكورسات' : 'Courses'}
-              </a>
-              <a
-                href="#affiliate-disclosure"
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToTargetSection('affiliate-disclosure')}
                 className="hover:text-white transition-colors whitespace-nowrap"
               >
                 {lang === 'ar' ? 'إفصاح الشراكات' : 'Affiliate Disclosure'}
-              </a>
+              </button>
               <button
                 type="button"
                 onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}

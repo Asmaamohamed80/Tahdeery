@@ -38,6 +38,8 @@ export const STUDENT_AWARD_IMAGE = '/src/assets/images/student_award_certificate
 export const CERTIFICATE_SEAL_IMAGE = '/src/assets/images/certificate_royal_seal_1794935739611.jpg';
 export const STORY_COVER_1 = '/src/assets/images/story_magical_library_1794935738366.jpg';
 export const STORY_COVER_2 = '/src/assets/images/story_adventure_island_1794935739624.jpg';
+export const HUB_KIDS_IMAGE = '/src/assets/images/hub_kids_adventure_1795923087204.jpg';
+export const HUB_TEACHER_IMAGE = '/src/assets/images/hub_teacher_studio_1795923087682.jpg';
 
 export const STARTER_RESOURCES: Omit<GradeResource, 'authorUid' | 'createdAt'>[] = [
   {
