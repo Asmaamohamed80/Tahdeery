@@ -424,7 +424,7 @@ export function KidsCodingGameSection({ lang, settings }: KidsCodingGameSectionP
         </div>
 
         {/* 2-Game Selector Switcher */}
-        <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100 border border-slate-200 rounded-2xl w-fit">
+        <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100 border border-slate-200 rounded-2xl w-fit max-w-full">
           <button
             type="button"
             onClick={() => setActiveGame('codequest')}

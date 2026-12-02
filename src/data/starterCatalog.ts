@@ -22,6 +22,8 @@ export const DEFAULT_SETTINGS: AcademySettings = {
   whiteLabelPriceEgp: 75,
   aiCertificatePriceEgp: 50,
   quizTermPriceEgp: 120,
+  storiesBundleEnabled: true,
+  storiesBundlePriceEgp: 300,
   termPromoEnabled: true,
   termPromoTitleAr: 'اشتراك الترم الكامل — منصة الكويزات وبنك الأسئلة للمعلمين',
   termPromoTitleEn: 'Full Term Pass — Teacher Quiz Studio & Question Bank',

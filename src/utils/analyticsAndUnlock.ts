@@ -8,6 +8,8 @@ const VISIT_SESSION_KEY = 'lc_visit_logged_v1';
 export interface UnlockedState {
   allPaid: boolean;
   allPaidExpiresAtMs?: number | null;
+  storiesBundle?: boolean;
+  storiesBundleExpiresAtMs?: number | null;
   ids: string[];
   itemExpiries?: Record<string, number>;
 }
@@ -20,15 +22,36 @@ export function getRemainingDays(expiresAtMs?: number | null): number | null {
 }
 
 export function getUnlockedState(): UnlockedState {
-  if (typeof window === 'undefined') return { allPaid: false, ids: [], itemExpiries: {} };
+  if (typeof window === 'undefined') {
+    return {
+      allPaid: false,
+      storiesBundle: false,
+      storiesBundleExpiresAtMs: null,
+      ids: [],
+      itemExpiries: {},
+    };
+  }
   try {
     const raw = window.localStorage.getItem(UNLOCKED_STORAGE_KEY);
-    if (!raw) return { allPaid: false, ids: [], itemExpiries: {} };
+    if (!raw) {
+      return {
+        allPaid: false,
+        storiesBundle: false,
+        storiesBundleExpiresAtMs: null,
+        ids: [],
+        itemExpiries: {},
+      };
+    }
     const parsed = JSON.parse(raw) as Partial<UnlockedState>;
     const now = Date.now();
 
     const rawAllExp = typeof parsed.allPaidExpiresAtMs === 'number' ? parsed.allPaidExpiresAtMs : null;
     const activeAllPaid = Boolean(parsed.allPaid) && (!rawAllExp || rawAllExp > now);
+
+    const rawStoriesExp =
+      typeof parsed.storiesBundleExpiresAtMs === 'number' ? parsed.storiesBundleExpiresAtMs : null;
+    const activeStoriesBundle =
+      Boolean(parsed.storiesBundle) && (!rawStoriesExp || rawStoriesExp > now);
 
     const rawExpiries =
       parsed.itemExpiries && typeof parsed.itemExpiries === 'object' ? parsed.itemExpiries : {};
@@ -48,17 +71,50 @@ export function getUnlockedState(): UnlockedState {
     return {
       allPaid: activeAllPaid,
       allPaidExpiresAtMs: activeAllPaid ? rawAllExp : null,
+      storiesBundle: activeStoriesBundle,
+      storiesBundleExpiresAtMs: activeStoriesBundle ? rawStoriesExp : null,
       ids: cleanIds,
       itemExpiries: cleanExpiries,
     };
   } catch {
-    return { allPaid: false, ids: [], itemExpiries: {} };
+    return {
+      allPaid: false,
+      storiesBundle: false,
+      storiesBundleExpiresAtMs: null,
+      ids: [],
+      itemExpiries: {},
+    };
   }
 }
 
-export function isItemUnlocked(state: UnlockedState, itemId: string): boolean {
+export function isStoriesBundleUnlocked(state: UnlockedState): boolean {
   const now = Date.now();
   if (state.allPaid && (!state.allPaidExpiresAtMs || state.allPaidExpiresAtMs > now)) {
+    return true;
+  }
+  if (
+    state.storiesBundle &&
+    (!state.storiesBundleExpiresAtMs || state.storiesBundleExpiresAtMs > now)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function isItemUnlocked(
+  state: UnlockedState,
+  itemId: string,
+  itemKind?: 'story' | 'resource' | 'pack' | 'paper' | 'german_booklet'
+): boolean {
+  const now = Date.now();
+  if (state.allPaid && (!state.allPaidExpiresAtMs || state.allPaidExpiresAtMs > now)) {
+    return true;
+  }
+  if (
+    itemKind === 'story' &&
+    state.storiesBundle &&
+    (!state.storiesBundleExpiresAtMs || state.storiesBundleExpiresAtMs > now)
+  ) {
     return true;
   }
   if (state.ids.includes(itemId)) {
@@ -75,6 +131,8 @@ export function saveUnlockedEntry(
 ): UnlockedState {
   const current = getUnlockedState();
   const isAll = targetType === 'all_paid' || targetId === 'all';
+  const isStoriesBundle =
+    !isAll && (targetType === 'stories_bundle' || targetId === 'all_stories');
 
   let nextAllExp = current.allPaidExpiresAtMs ?? null;
   if (isAll) {
@@ -85,8 +143,17 @@ export function saveUnlockedEntry(
     }
   }
 
+  let nextStoriesExp = current.storiesBundleExpiresAtMs ?? null;
+  if (isStoriesBundle) {
+    if (!expiresAtMs) {
+      nextStoriesExp = null;
+    } else if (!current.storiesBundle || (nextStoriesExp && expiresAtMs > nextStoriesExp)) {
+      nextStoriesExp = expiresAtMs;
+    }
+  }
+
   const nextExpiries: Record<string, number> = { ...(current.itemExpiries || {}) };
-  if (!isAll && targetId) {
+  if (!isAll && !isStoriesBundle && targetId) {
     if (!expiresAtMs) {
       delete nextExpiries[targetId];
     } else {
@@ -98,8 +165,10 @@ export function saveUnlockedEntry(
   const next: UnlockedState = {
     allPaid: current.allPaid || isAll,
     allPaidExpiresAtMs: nextAllExp,
+    storiesBundle: Boolean(current.storiesBundle || isStoriesBundle),
+    storiesBundleExpiresAtMs: nextStoriesExp,
     ids:
-      !isAll && targetId && !current.ids.includes(targetId)
+      !isAll && !isStoriesBundle && targetId && !current.ids.includes(targetId)
         ? [...current.ids, targetId]
         : current.ids,
     itemExpiries: nextExpiries,

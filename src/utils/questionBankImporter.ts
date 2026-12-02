@@ -26,6 +26,51 @@ function uint8ToBase64(bytes: Uint8Array): string {
 }
 
 /**
+ * Extracts only the opening 1–3 pages of any PDF (up to ~1.5MB raw) so AI can read
+ * the real story opening and craft an accurate free excerpt without uploading huge files.
+ */
+export async function extractOpeningPdfSampleBase64(
+  file: File,
+  maxPages = 3,
+  maxRawBytes = 1.5 * 1024 * 1024
+): Promise<{ base64: string; totalPages: number; sampledPages: number }> {
+  const buffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  const srcDoc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  const totalPages = Math.max(1, srcDoc.getPageCount());
+
+  if (bytes.length <= maxRawBytes && totalPages <= maxPages) {
+    return {
+      base64: uint8ToBase64(bytes),
+      totalPages,
+      sampledPages: totalPages,
+    };
+  }
+
+  let count = Math.min(maxPages, totalPages);
+  while (count >= 1) {
+    const subDoc = await PDFDocument.create();
+    const indices = Array.from({ length: count }, (_, i) => i);
+    const copied = await subDoc.copyPages(srcDoc, indices);
+    copied.forEach((p) => subDoc.addPage(p));
+    const candidate = await subDoc.save();
+    if (candidate.length <= maxRawBytes || count === 1) {
+      if (candidate.length > 2.6 * 1024 * 1024) {
+        throw new Error('FIRST_PAGE_TOO_LARGE');
+      }
+      return {
+        base64: uint8ToBase64(candidate),
+        totalPages,
+        sampledPages: count,
+      };
+    }
+    count -= 1;
+  }
+
+  throw new Error('UNABLE_TO_SLICE_PDF');
+}
+
+/**
  * Splits any PDF (small or large) into Vercel-safe base64 sub-PDFs (~1.5MB max raw per chunk)
  * so teachers/admins never have to split large question bank PDFs manually.
  */

@@ -80,7 +80,7 @@ export function CoursesAffiliateSection({
         </div>
 
         {/* Track Filter Bar */}
-        <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl w-fit">
+        <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl w-fit max-w-full">
           {(
             [
               ['all', lang === 'ar' ? 'كل المسارات' : 'All Tracks'],

@@ -15,6 +15,8 @@
         "whiteLabelPriceEgp": { "type": "number" },
         "aiCertificatePriceEgp": { "type": "number" },
         "quizTermPriceEgp": { "type": "number" },
+        "storiesBundleEnabled": { "type": "boolean" },
+        "storiesBundlePriceEgp": { "type": "number" },
         "termPromoEnabled": { "type": "boolean" },
         "termPromoTitleAr": { "type": "string", "maxLength": 140 },
         "termPromoTitleEn": { "type": "string", "maxLength": 140 },
@@ -202,7 +204,7 @@
       "description": "InstaPay to WhatsApp order intent logged by a signed-in user.",
       "type": "object",
       "properties": {
-        "itemType": { "type": "string", "enum": ["activity", "worksheet", "worksheet_pack", "exam", "story", "whitelabel", "certificate", "paper", "quiz_term", "german_booklet"] },
+        "itemType": { "type": "string", "enum": ["activity", "worksheet", "worksheet_pack", "exam", "story", "story_bundle", "whitelabel", "certificate", "paper", "quiz_term", "german_booklet"] },
         "itemTitle": { "type": "string", "minLength": 2, "maxLength": 180 },
         "amountEgp": { "type": "number" },
         "customerName": { "type": "string", "minLength": 2, "maxLength": 100 },
@@ -432,7 +434,7 @@
       "type": "object",
       "properties": {
         "code": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "targetType": { "type": "string", "enum": ["resource", "pack", "story", "paper", "german_booklet", "all_paid"] },
+        "targetType": { "type": "string", "enum": ["resource", "pack", "story", "stories_bundle", "paper", "german_booklet", "all_paid"] },
         "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "targetTitle": { "type": "string", "minLength": 1, "maxLength": 180 },
         "note": { "type": "string", "maxLength": 160 },

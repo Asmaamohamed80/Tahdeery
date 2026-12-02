@@ -41,6 +41,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'academyNameEn', 'academyNameAr', 'logoDataUrl', 'instapayHandle', 'instapayUrl',
           'whatsappNumber', 'contactEmail', 'whiteLabelPriceEgp', 'aiCertificatePriceEgp', 'quizTermPriceEgp',
+          'storiesBundleEnabled', 'storiesBundlePriceEgp',
           'termPromoEnabled', 'termPromoTitleAr', 'termPromoTitleEn', 'termPromoSubtitleAr',
           'termPromoSubtitleEn', 'termPromoDurationDays',
           'seeded', 'updatedAt'
@@ -55,6 +56,8 @@ service cloud.firestore {
         && data.whiteLabelPriceEgp is number && data.whiteLabelPriceEgp >= 0 && data.whiteLabelPriceEgp <= 100000
         && data.aiCertificatePriceEgp is number && data.aiCertificatePriceEgp >= 0 && data.aiCertificatePriceEgp <= 100000
         && (!data.keys().hasAny(['quizTermPriceEgp']) || (data.quizTermPriceEgp is number && data.quizTermPriceEgp >= 0 && data.quizTermPriceEgp <= 100000))
+        && (!data.keys().hasAny(['storiesBundleEnabled']) || data.storiesBundleEnabled is bool)
+        && (!data.keys().hasAny(['storiesBundlePriceEgp']) || (data.storiesBundlePriceEgp is number && data.storiesBundlePriceEgp >= 0 && data.storiesBundlePriceEgp <= 100000))
         && (!data.keys().hasAny(['termPromoEnabled']) || data.termPromoEnabled is bool)
         && (!data.keys().hasAny(['termPromoTitleAr']) || (data.termPromoTitleAr is string && data.termPromoTitleAr.size() <= 140))
         && (!data.keys().hasAny(['termPromoTitleEn']) || (data.termPromoTitleEn is string && data.termPromoTitleEn.size() <= 140))
@@ -234,7 +237,7 @@ service cloud.firestore {
           'itemType', 'itemTitle', 'amountEgp', 'customerName',
           'customBrandingName', 'instapayRef', 'status', 'ownerUid', 'createdAt'
         ])
-        && data.itemType in ['activity', 'worksheet', 'worksheet_pack', 'exam', 'story', 'whitelabel', 'certificate', 'paper', 'quiz_term', 'german_booklet']
+        && data.itemType in ['activity', 'worksheet', 'worksheet_pack', 'exam', 'story', 'story_bundle', 'whitelabel', 'certificate', 'paper', 'quiz_term', 'german_booklet']
         && data.itemTitle is string && data.itemTitle.size() >= 2 && data.itemTitle.size() <= 180
         && data.amountEgp is number && data.amountEgp >= 0 && data.amountEgp <= 100000
         && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
@@ -417,7 +420,7 @@ service cloud.firestore {
         ])
         && isValidId(data.code)
         && data.code.size() >= 4 && data.code.size() <= 64
-        && data.targetType in ['resource', 'pack', 'story', 'paper', 'german_booklet', 'all_paid']
+        && data.targetType in ['resource', 'pack', 'story', 'stories_bundle', 'paper', 'german_booklet', 'all_paid']
         && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
         && data.targetTitle is string && data.targetTitle.size() >= 1 && data.targetTitle.size() <= 180
         && (!data.keys().hasAny(['note']) || (data.note is string && data.note.size() <= 160))
@@ -455,6 +458,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'academyNameEn', 'academyNameAr', 'logoDataUrl', 'instapayHandle', 'instapayUrl',
           'whatsappNumber', 'contactEmail', 'whiteLabelPriceEgp', 'aiCertificatePriceEgp', 'quizTermPriceEgp',
+          'storiesBundleEnabled', 'storiesBundlePriceEgp',
           'termPromoEnabled', 'termPromoTitleAr', 'termPromoTitleEn', 'termPromoSubtitleAr',
           'termPromoSubtitleEn', 'termPromoDurationDays',
           'seeded', 'updatedAt'

@@ -63,6 +63,8 @@ export interface AcademySettings {
   whiteLabelPriceEgp: number;
   aiCertificatePriceEgp: number;
   quizTermPriceEgp?: number;
+  storiesBundleEnabled?: boolean;
+  storiesBundlePriceEgp?: number;
   termPromoEnabled?: boolean;
   termPromoTitleAr?: string;
   termPromoTitleEn?: string;
@@ -264,6 +266,7 @@ export interface OrderRecord {
     | 'worksheet_pack'
     | 'exam'
     | 'story'
+    | 'story_bundle'
     | 'whitelabel'
     | 'certificate'
     | 'paper'
@@ -284,7 +287,7 @@ export type VisitorRole = 'all' | 'teacher' | 'student' | 'parent';
 export interface ActivationCode {
   id: string;
   code: string;
-  targetType: 'resource' | 'pack' | 'story' | 'paper' | 'german_booklet' | 'all_paid';
+  targetType: 'resource' | 'pack' | 'story' | 'stories_bundle' | 'paper' | 'german_booklet' | 'all_paid';
   targetId: string;
   targetTitle: string;
   note?: string;

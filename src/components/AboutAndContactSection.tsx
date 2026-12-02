@@ -135,7 +135,7 @@ export function AboutAndContactSection({ lang, settings }: AboutAndContactSectio
       <section id="about" className="py-16 sm:py-20 bg-white border-t border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-            <div className="lg:col-span-7 space-y-5">
+            <div className="lg:col-span-7 min-w-0 space-y-5">
               <div className="space-y-2.5">
                 <p className="text-xs font-semibold tracking-wide text-sky-900 uppercase">
                   {lang === 'ar' ? 'عن المنصة والأكاديمية' : 'About Our Educational Platform'}
@@ -149,8 +149,8 @@ export function AboutAndContactSection({ lang, settings }: AboutAndContactSectio
 
               <p className="text-base text-slate-600 leading-relaxed">
                 {lang === 'ar'
-                  ? 'أكاديمية لينجوا كرافت هي بوابة تعليمية مستقلة متخصصة في خدمة معلمي اللغة الإنجليزية وأولياء الأمور والطلاب في المراحل التأسيسية والابتدائية والإعدادية والثانوية. نوفر تحضيرات الدروس الإلكترونية، حزم أوراق العمل المرقّمة للتأسيس، بنوك الأسئلة والكويزات التفاعلية، القصص الإنجليزية المصورة، والألعاب التعليمية وتطوير المهارات.'
-                  : 'LinguaCraft Academy is an educator-led bilingual EdTech portal serving English language teachers, schools, parents, and K-12 learners. We publish structured electronic lesson preparations, numbered foundation worksheet packs, interactive quiz studios, illustrated graded stories, and curated professional development recommendations.'}
+                  ? 'أكاديمية لينجوا كرافت هي بوابة تعليمية مستقلة متخصصة في خدمة معلمي اللغة الإنجليزية وأولياء الأمور والطلاب في المراحل التأسيسية والابتدائية والإعدادية والثانوية. نوفر تحضيرات الدروس الإلكترونية، حزم أوراق العمل المرقّمة للتأسيس، بنوك الأسئلة والكويزات التفاعلية، القصص المصورة العربية والإنجليزية، والألعاب التعليمية وتطوير المهارات.'
+                  : 'LinguaCraft Academy is an educator-led bilingual EdTech portal serving English language teachers, schools, parents, and K-12 learners. We publish structured electronic lesson preparations, numbered foundation worksheet packs, interactive quiz studios, illustrated Arabic and English stories, and curated professional development recommendations.'}
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
@@ -186,7 +186,7 @@ export function AboutAndContactSection({ lang, settings }: AboutAndContactSectio
               </div>
             </div>
 
-            <div className="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-2xl p-6 sm:p-7 space-y-5">
+            <div className="lg:col-span-5 min-w-0 bg-slate-50 border border-slate-200 rounded-2xl p-6 sm:p-7 space-y-5">
               <div className="space-y-1">
                 <h3 className="text-base font-bold text-slate-900">
                   {lang === 'ar' ? 'بطاقة التعريف والنشر الرسمية' : 'Official Publisher Profile'}
@@ -199,46 +199,46 @@ export function AboutAndContactSection({ lang, settings }: AboutAndContactSectio
               </div>
 
               <dl className="divide-y divide-slate-200 text-sm">
-                <div className="py-3 flex items-center justify-between gap-4">
+                <div className="py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
                   <dt className="text-slate-500">
                     {lang === 'ar' ? 'اسم المنصة' : 'Platform Name'}
                   </dt>
-                  <dd className="font-semibold text-slate-900 text-end">{academyName}</dd>
+                  <dd className="font-semibold text-slate-900 text-end min-w-0">{academyName}</dd>
                 </div>
-                <div className="py-3 flex items-center justify-between gap-4">
+                <div className="py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
                   <dt className="text-slate-500">
                     {lang === 'ar' ? 'التخصص' : 'Primary Vertical'}
                   </dt>
-                  <dd className="font-semibold text-slate-900 text-end">
+                  <dd className="font-semibold text-slate-900 text-end min-w-0">
                     {lang === 'ar'
                       ? 'التعليم وتطوير مهارات اللغة الإنجليزية'
                       : 'Education, ESL Curriculum & EdTech'}
                   </dd>
                 </div>
-                <div className="py-3 flex items-center justify-between gap-4">
+                <div className="py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
                   <dt className="text-slate-500">
                     {lang === 'ar' ? 'الإدارة والتحرير' : 'Founder & Lead Educator'}
                   </dt>
-                  <dd className="font-semibold text-slate-900 text-end">
+                  <dd className="font-semibold text-slate-900 text-end min-w-0">
                     {lang === 'ar' ? 'أ. ليلى فرج' : 'Laila Farag'}
                   </dd>
                 </div>
-                <div className="py-3 flex items-center justify-between gap-4">
+                <div className="py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
                   <dt className="text-slate-500">
                     {lang === 'ar' ? 'الموقع الرسمي' : 'Official Website'}
                   </dt>
-                  <dd className="font-mono-num font-semibold text-sky-900 text-end">
+                  <dd className="font-mono-num font-semibold text-sky-900 text-end break-all min-w-0">
                     {PUBLISHER_DOMAIN}
                   </dd>
                 </div>
-                <div className="py-3 flex items-center justify-between gap-4">
+                <div className="py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
                   <dt className="text-slate-500">
                     {lang === 'ar' ? 'البريد الرسمي' : 'Official Email'}
                   </dt>
-                  <dd className="font-mono-num font-semibold text-slate-900 text-end">
+                  <dd className="font-mono-num font-semibold text-slate-900 text-end break-all min-w-0">
                     <a
                       href={`mailto:${publisherEmail}`}
-                      className="text-sky-900 hover:underline underline-offset-4"
+                      className="text-sky-900 hover:underline underline-offset-4 break-all"
                     >
                       {publisherEmail}
                     </a>
@@ -283,7 +283,7 @@ export function AboutAndContactSection({ lang, settings }: AboutAndContactSectio
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Direct Contact Channels */}
-            <div className="lg:col-span-5 space-y-4">
+            <div className="lg:col-span-5 min-w-0 space-y-4">
               <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
                 <div className="flex items-start gap-3">
                   <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center shrink-0">
@@ -380,7 +380,7 @@ export function AboutAndContactSection({ lang, settings }: AboutAndContactSectio
             <form
               onSubmit={handleSubmit}
               noValidate
-              className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5"
+              className="lg:col-span-7 min-w-0 bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-5"
             >
               <div className="space-y-1">
                 <h3 className="text-lg font-bold text-slate-900">

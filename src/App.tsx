@@ -82,6 +82,7 @@ import {
   getRemainingDays,
   getUnlockedState,
   isItemUnlocked,
+  isStoriesBundleUnlocked,
   redeemActivationCode,
   trackAnalyticsEvent,
   trackSessionVisitOnce,
@@ -1080,7 +1081,7 @@ export default function App() {
   }
 
   return (
-    <div id="top" className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    <div id="top" className="min-h-screen bg-slate-50 text-slate-900 flex flex-col overflow-x-clip">
       <Header
         lang={lang}
         onToggleLang={() => setLang(lang === 'ar' ? 'en' : 'ar')}
@@ -1103,7 +1104,7 @@ export default function App() {
                 {settings.quizTermPriceEgp ?? 120} {labels.egp} ·{' '}
                 {settings.termPromoDurationDays ?? 120} {lang === 'ar' ? 'يوم' : 'Days'}
               </span>
-              <span className="font-bold text-slate-900 truncate">
+              <span className="font-bold text-slate-900 leading-snug break-words min-w-0">
                 {(lang === 'ar' ? settings.termPromoTitleAr : settings.termPromoTitleEn) ||
                   (lang === 'ar'
                     ? 'عرض الترم الكامل — افتحي بنك الأسئلة والاختبارات التفاعلية'
@@ -1214,7 +1215,7 @@ export default function App() {
                       : 'Curriculum, Foundation Packs & School Papers'
                     : activeView === 'library'
                     ? lang === 'ar'
-                      ? 'مكتبة القصص الإنجليزية ومذكرات الألماني'
+                      ? 'مكتبة القصص (عربي وإنجليزي) ومذكرات الألماني'
                       : 'Stories & German-Arabic Conversation Hub'
                     : activeView === 'kids'
                     ? lang === 'ar'
@@ -1242,7 +1243,7 @@ export default function App() {
                   ]
                 : activeView === 'library'
                 ? [
-                    { id: 'stories', ar: 'القصص الإنجليزية المصوّرة', en: 'English Stories' },
+                    { id: 'stories', ar: 'القصص المصوّرة (عربي وإنجليزي)', en: 'Stories (AR & EN)' },
                     { id: 'german-booklets', ar: 'مذكرات محادثات الألماني', en: 'German Booklets' },
                   ]
                 : activeView === 'kids'
@@ -1677,6 +1678,131 @@ export default function App() {
             <p className="text-slate-600 text-base leading-relaxed">{labels.storiesLead}</p>
           </div>
 
+          {/* All Stories Together Bundle Offer Card */}
+          {(() => {
+            const paidStories = stories.filter((s) => s.isPaid && s.priceEgp > 0);
+            const totalStoriesSum = paidStories.reduce((sum, s) => sum + (Number(s.priceEgp) || 0), 0);
+            const bundlePrice = settings.storiesBundlePriceEgp ?? 300;
+            const bundleEnabled =
+              settings.storiesBundleEnabled !== false && paidStories.length > 0 && bundlePrice > 0;
+            if (!bundleEnabled) return null;
+
+            const bundleUnlocked = isStoriesBundleUnlocked(unlockedState);
+            const savings = totalStoriesSum > bundlePrice ? totalStoriesSum - bundlePrice : 0;
+
+            return (
+              <div className="bg-gradient-to-br from-sky-950 via-sky-900 to-slate-900 text-white rounded-3xl p-5 sm:p-7 border border-sky-800 shadow-lg">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                  <div className="min-w-0 space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-slate-950">
+                        <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {lang === 'ar' ? 'عرض التوفير الشامل للقصص' : 'Complete Stories Bundle Offer'}
+                        </span>
+                      </span>
+                      <span className="text-sky-200 font-semibold">
+                        {lang === 'ar'
+                          ? `${stories.length} قصص مصوّرة (عربي وإنجليزي) في باقة واحدة`
+                          : `${stories.length} Illustrated Stories (AR & EN) Included`}
+                      </span>
+                    </div>
+
+                    <h3 className="text-xl sm:text-2xl font-extrabold leading-snug text-white">
+                      {lang === 'ar'
+                        ? `احصل على كل القصص معاً بـ ${bundlePrice} ${labels.egp} فقط`
+                        : `Get All Stories Together for Only ${bundlePrice} ${labels.egp}`}
+                    </h3>
+
+                    <p className="text-sm text-sky-100/90 leading-relaxed max-w-2xl">
+                      {lang === 'ar'
+                        ? 'بدلاً من شراء كل قصة بمفردها، اطلب مكتبة القصص كاملة (العربية والإنجليزية) دفعة واحدة بكود تفعيل فوري يفتح لك كل القصص الحالية والجديدة.'
+                        : 'Instead of unlocking stories one by one, get the entire Arabic & English illustrated stories library with one instant activation code.'}
+                    </p>
+                  </div>
+
+                  <div className="shrink-0 bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl p-4 sm:p-5 flex flex-col gap-3 min-w-0 lg:min-w-[270px]">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <div>
+                        <p className="text-[11px] font-semibold text-sky-200">
+                          {lang === 'ar' ? 'سعر الباقة الكاملة' : 'Bundle Price'}
+                        </p>
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-2xl sm:text-3xl font-extrabold text-amber-300 font-mono-num">
+                            {bundlePrice} {labels.egp}
+                          </span>
+                          {savings > 0 && (
+                            <span className="text-xs text-sky-200/80 line-through font-mono-num">
+                              {totalStoriesSum} {labels.egp}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      {savings > 0 && (
+                        <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-bold shrink-0">
+                          {lang === 'ar' ? `وفّر ${savings} ج.م` : `Save ${savings} EGP`}
+                        </span>
+                      )}
+                    </div>
+
+                    {bundleUnlocked ? (
+                      <div className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold text-center">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        <span>
+                          {lang === 'ar'
+                            ? 'مفعّلة الآن — كل القصص مفتوحة للتحميل'
+                            : 'Active — All Stories Unlocked'}
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPaymentIntent({
+                              itemType: 'story_bundle',
+                              itemTitle:
+                                lang === 'ar'
+                                  ? `عرض كل القصص معاً (${stories.length} قصص)`
+                                  : `All Stories Complete Bundle (${stories.length} stories)`,
+                              amountEgp: bundlePrice,
+                              targetType: 'stories_bundle',
+                              targetId: 'all_stories',
+                              extraNote:
+                                lang === 'ar'
+                                  ? 'باقة كل القصص كاملة (عربي وإنجليزي) — تفتح جميع القصص الحالية والمضافة لاحقاً.'
+                                  : 'Complete Stories Bundle — unlocks all illustrated Arabic & English stories.',
+                            })
+                          }
+                          className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl shadow-sm transition-colors text-center"
+                        >
+                          <span>
+                            {lang === 'ar'
+                              ? `اطلب كل القصص معاً · ${bundlePrice} ${labels.egp}`
+                              : `Get All Stories · ${bundlePrice} ${labels.egp}`}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCodeModalFeedback(null);
+                            setCodeModalOpen(true);
+                          }}
+                          className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-sky-100 hover:text-white py-1"
+                        >
+                          <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {lang === 'ar' ? 'معك كود تفعيل الباقة؟ فعّل هنا' : 'Have a bundle code? Redeem here'}
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           {stories.length === 0 ? (
             <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-slate-500 text-sm">
               {labels.emptyItems}
@@ -1739,7 +1865,7 @@ export default function App() {
                         <BookOpen className="w-3.5 h-3.5" />
                         <span>{labels.readExcerpt}</span>
                       </button>
-                      {!story.isPaid || story.priceEgp <= 0 || isItemUnlocked(unlockedState, story.id) ? (
+                      {!story.isPaid || story.priceEgp <= 0 || isItemUnlocked(unlockedState, story.id, 'story') ? (
                         <button
                           type="button"
                           onClick={() =>
@@ -2355,8 +2481,8 @@ export default function App() {
 
       {/* Standalone Activation Code Redemption Modal */}
       {codeModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-xl">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-hidden">
+          <div className="bg-white border border-slate-200 rounded-t-3xl sm:rounded-2xl max-w-md w-full p-5 sm:p-7 space-y-5 shadow-xl max-h-[92dvh] overflow-y-auto">
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 text-xs font-bold text-sky-900">
@@ -2423,8 +2549,8 @@ export default function App() {
 
       {/* Story Excerpt Modal */}
       {excerptStory && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl max-w-lg w-full p-6 sm:p-8 space-y-5 shadow-xl">
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-hidden">
+          <div className="bg-white border border-slate-200 rounded-t-3xl sm:rounded-2xl max-w-lg w-full p-5 sm:p-8 space-y-5 shadow-xl max-h-[92dvh] overflow-y-auto">
             <div className="space-y-1.5">
               {settings.logoDataUrl && (
                 <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
@@ -2445,12 +2571,12 @@ export default function App() {
               </h3>
             </div>
             <p
-              dir="ltr"
+              dir="auto"
               className="text-sm sm:text-base text-slate-700 leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-5"
             >
               {excerptStory.previewExcerpt}
             </p>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
               <button
                 type="button"
                 onClick={() => setExcerptStory(null)}
@@ -2458,7 +2584,7 @@ export default function App() {
               >
                 {labels.closeBtn}
               </button>
-              {!excerptStory.isPaid || excerptStory.priceEgp <= 0 || isItemUnlocked(unlockedState, excerptStory.id) ? (
+              {!excerptStory.isPaid || excerptStory.priceEgp <= 0 || isItemUnlocked(unlockedState, excerptStory.id, 'story') ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -2496,23 +2622,49 @@ export default function App() {
                   </span>
                 </button>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const chosen = excerptStory;
-                    setExcerptStory(null);
-                    setPaymentIntent({
-                      itemType: 'story',
-                      itemTitle: lang === 'ar' ? chosen.titleAr : chosen.titleEn,
-                      amountEgp: chosen.priceEgp,
-                      targetType: 'story',
-                      targetId: chosen.id,
-                    });
-                  }}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-sky-900 rounded-lg hover:bg-sky-800"
-                >
-                  {labels.unlockStory} · {excerptStory.priceEgp} {labels.egp}
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {settings.storiesBundleEnabled !== false && (settings.storiesBundlePriceEgp ?? 300) > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const bundlePrice = settings.storiesBundlePriceEgp ?? 300;
+                        setExcerptStory(null);
+                        setPaymentIntent({
+                          itemType: 'story_bundle',
+                          itemTitle:
+                            lang === 'ar'
+                              ? `عرض كل القصص معاً (${stories.length} قصص)`
+                              : `All Stories Complete Bundle (${stories.length} stories)`,
+                          amountEgp: bundlePrice,
+                          targetType: 'stories_bundle',
+                          targetId: 'all_stories',
+                        });
+                      }}
+                      className="px-3.5 py-2 text-xs font-bold text-amber-950 bg-amber-300 rounded-lg hover:bg-amber-200"
+                    >
+                      {lang === 'ar'
+                        ? `كل القصص معاً · ${settings.storiesBundlePriceEgp ?? 300} ${labels.egp}`
+                        : `All Stories · ${settings.storiesBundlePriceEgp ?? 300} ${labels.egp}`}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const chosen = excerptStory;
+                      setExcerptStory(null);
+                      setPaymentIntent({
+                        itemType: 'story',
+                        itemTitle: lang === 'ar' ? chosen.titleAr : chosen.titleEn,
+                        amountEgp: chosen.priceEgp,
+                        targetType: 'story',
+                        targetId: chosen.id,
+                      });
+                    }}
+                    className="px-4 py-2 text-xs font-semibold text-white bg-sky-900 rounded-lg hover:bg-sky-800"
+                  >
+                    {labels.unlockStory} · {excerptStory.priceEgp} {labels.egp}
+                  </button>
+                </div>
               )}
             </div>
           </div>

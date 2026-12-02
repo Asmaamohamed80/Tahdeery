@@ -8,6 +8,14 @@
     --font-mono: 'IBM Plex Mono', monospace;
   }
 
+  html,
+  body,
+  #root {
+    overflow-x: clip;
+    width: 100%;
+    max-width: 100%;
+  }
+
   html[dir="ltr"] body {
     font-family: var(--font-body-en);
   }

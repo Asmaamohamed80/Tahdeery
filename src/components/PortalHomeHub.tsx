@@ -129,20 +129,20 @@ export function PortalHomeHub({
       image: STORY_COVER_1,
       imageAlt:
         lang === 'ar'
-          ? 'مكتبة القصص الإنجليزية المصورة ومذكرات الألماني'
-          : 'Illustrated English storybooks and German conversation library',
+          ? 'مكتبة القصص المصوّرة ومذكرات الألماني'
+          : 'Illustrated storybooks and German conversation library',
       metaLine:
         lang === 'ar'
           ? `${counts.stories} قصص مصوّرة · ${counts.germanBooklets} مذكرات ألماني-عربي`
           : `${counts.stories} Stories · ${counts.germanBooklets} German-Arabic Booklets`,
       title:
         lang === 'ar'
-          ? 'القصص الإنجليزية ومذكرات محادثات الألماني'
-          : 'Illustrated Stories & German-Arabic Booklets',
+          ? 'مكتبة القصص (عربي وإنجليزي) ومذكرات الألماني'
+          : 'Illustrated Stories (AR & EN) & German Booklets',
       description:
         lang === 'ar'
-          ? 'قصص إنجليزية ممتعة بمقتطف مجاني للطفل، مع مذكرات محادثات ألمانية يومية مترجمة للعربي مع سماع النطق الألماني مجاناً.'
-          : 'Leveled English stories with free previews, plus German-to-Arabic daily conversation booklets with live voice playback.',
+          ? 'قصص عربية وإنجليزية ممتعة بمقتطف مجاني للطفل، مع مذكرات محادثات ألمانية يومية مترجمة للعربي مع سماع النطق الألماني مجاناً.'
+          : 'Leveled Arabic & English stories with free previews, plus German-to-Arabic daily conversation booklets with live voice playback.',
       ctaLabel:
         lang === 'ar' ? 'تصفّح القصص ومذكرات الألماني' : 'Open Stories & German Hub',
       cardTint: 'border-amber-200/90 hover:border-amber-400',
@@ -183,12 +183,12 @@ export function PortalHomeHub({
     visitorRole !== 'all' && card.featuredFor.includes(visitorRole);
 
   return (
-    <div className="bg-slate-50">
+    <div className="bg-slate-50 overflow-x-clip">
       {/* Compact Editorial + Friendly Hero */}
       <section className="py-8 sm:py-12 bg-white border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            <div className="lg:col-span-7 space-y-5">
+            <div className="lg:col-span-7 min-w-0 space-y-5">
               <p className="text-xs font-bold tracking-wide text-sky-900">
                 {lang === 'ar'
                   ? 'أكاديمية تعليمية شاملة للمعلم والطالب وولي الأمر'
@@ -207,7 +207,7 @@ export function PortalHomeHub({
 
               {/* Quick Role Guidance + Code Activation */}
               <div className="pt-1 flex flex-wrap items-center gap-3">
-                <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-2xl">
+                <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 border border-slate-200 rounded-2xl max-w-full">
                   <span className="inline-flex items-center gap-1.5 px-2.5 text-xs font-bold text-slate-600">
                     <Users className="w-3.5 h-3.5 text-sky-900" />
                     <span className="hidden sm:inline">
@@ -269,7 +269,7 @@ export function PortalHomeHub({
               </div>
             </div>
 
-            <div className="lg:col-span-5">
+            <div className="lg:col-span-5 min-w-0">
               <figure className="rounded-3xl overflow-hidden border border-slate-200 bg-slate-100 shadow-sm">
                 <div className="aspect-[16/10] bg-slate-200 overflow-hidden">
                   <img
@@ -284,7 +284,7 @@ export function PortalHomeHub({
                   />
                 </div>
                 <figcaption className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 text-xs text-slate-600">
-                  <span className="font-semibold text-slate-800 truncate">
+                  <span className="min-w-0 flex-1 font-semibold text-slate-800 truncate">
                     {lang === 'ar' ? settings.academyNameAr : settings.academyNameEn}
                   </span>
                   <span className="font-mono-num text-[11px] font-semibold text-sky-900 shrink-0">
@@ -332,7 +332,7 @@ export function PortalHomeHub({
               return (
                 <article
                   key={card.id}
-                  className={`bg-white rounded-3xl border-2 overflow-hidden flex flex-col justify-between transition-all duration-200 ${
+                  className={`min-w-0 bg-white rounded-3xl border-2 overflow-hidden flex flex-col justify-between transition-all duration-200 ${
                     highlighted
                       ? `${card.cardTint} ring-4 ring-sky-100 shadow-md`
                       : dimmed
@@ -361,10 +361,10 @@ export function PortalHomeHub({
                       />
                     </div>
 
-                    <div className="p-6 sm:p-7 space-y-2.5">
-                      <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                    <div className="p-5 sm:p-7 space-y-2.5">
+                      <div className="min-w-0 flex items-center gap-2 text-xs font-semibold text-slate-500">
                         <Icon className="w-4 h-4 text-sky-900 shrink-0" />
-                        <span className="truncate">{card.metaLine}</span>
+                        <span className="min-w-0 truncate">{card.metaLine}</span>
                       </div>
 
                       <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 leading-snug">
@@ -381,7 +381,7 @@ export function PortalHomeHub({
                     <button
                       type="button"
                       onClick={() => onNavigateView(card.id)}
-                      className={`w-full py-3.5 px-5 rounded-2xl text-sm sm:text-base font-extrabold inline-flex items-center justify-center gap-2.5 active:translate-y-[2px] active:shadow-none hover:-translate-y-0.5 transition-all whitespace-nowrap ${card.ctaStyle}`}
+                      className={`w-full py-3.5 px-4 sm:px-5 rounded-2xl text-sm sm:text-base font-extrabold inline-flex items-center justify-center gap-2 text-center active:translate-y-[2px] active:shadow-none hover:-translate-y-0.5 transition-all sm:whitespace-nowrap ${card.ctaStyle}`}
                     >
                       <span>{card.ctaLabel}</span>
                       <ArrowIcon className="w-5 h-5 shrink-0" />
@@ -414,7 +414,7 @@ export function PortalHomeHub({
               <button
                 type="button"
                 onClick={() => onNavigateSection('worksheet-library')}
-                className="p-3.5 rounded-2xl bg-sky-50/70 hover:bg-sky-100/80 border border-sky-200/80 text-start transition-colors flex items-center justify-between gap-2 group"
+                className="min-w-0 p-3 sm:p-3.5 rounded-2xl bg-sky-50/70 hover:bg-sky-100/80 border border-sky-200/80 text-start transition-colors flex items-center justify-between gap-2 group"
               >
                 <div className="min-w-0">
                   <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
@@ -430,7 +430,7 @@ export function PortalHomeHub({
               <button
                 type="button"
                 onClick={() => onNavigateSection('german-booklets')}
-                className="p-3.5 rounded-2xl bg-amber-50/70 hover:bg-amber-100/80 border border-amber-200/80 text-start transition-colors flex items-center justify-between gap-2 group"
+                className="min-w-0 p-3 sm:p-3.5 rounded-2xl bg-amber-50/70 hover:bg-amber-100/80 border border-amber-200/80 text-start transition-colors flex items-center justify-between gap-2 group"
               >
                 <div className="min-w-0">
                   <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
@@ -446,7 +446,7 @@ export function PortalHomeHub({
               <button
                 type="button"
                 onClick={() => onNavigateSection('certificates')}
-                className="p-3.5 rounded-2xl bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-200/80 text-start transition-colors flex items-center justify-between gap-2 group"
+                className="min-w-0 p-3 sm:p-3.5 rounded-2xl bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-200/80 text-start transition-colors flex items-center justify-between gap-2 group"
               >
                 <div className="min-w-0">
                   <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
@@ -462,7 +462,7 @@ export function PortalHomeHub({
               <button
                 type="button"
                 onClick={() => onNavigateSection('courses')}
-                className="p-3.5 rounded-2xl bg-indigo-50/70 hover:bg-indigo-100/80 border border-indigo-200/80 text-start transition-colors flex items-center justify-between gap-2 group"
+                className="min-w-0 p-3 sm:p-3.5 rounded-2xl bg-indigo-50/70 hover:bg-indigo-100/80 border border-indigo-200/80 text-start transition-colors flex items-center justify-between gap-2 group"
               >
                 <div className="min-w-0">
                   <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">

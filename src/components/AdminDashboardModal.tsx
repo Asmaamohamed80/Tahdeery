@@ -60,6 +60,7 @@ import {
 } from '../data/starterCatalog';
 import {
   chunkRawText,
+  extractOpeningPdfSampleBase64,
   parseStructuredMcqsLocally,
   splitPdfIntoBase64Chunks,
   type PdfChunkPayload,
@@ -194,6 +195,7 @@ export function AdminDashboardModal({
   const [stFileName, setStFileName] = useState('');
   const [stFileDataUrl, setStFileDataUrl] = useState('');
   const [stExternalUrl, setStExternalUrl] = useState('');
+  const [stGeneratingExcerpt, setStGeneratingExcerpt] = useState(false);
 
   // Official paper & book form state
   const [editingPaperId, setEditingPaperId] = useState<string | null>(null);
@@ -252,6 +254,12 @@ export function AdminDashboardModal({
   const [whiteLabelPrice, setWhiteLabelPrice] = useState(settings.whiteLabelPriceEgp);
   const [certPrice, setCertPrice] = useState(settings.aiCertificatePriceEgp);
   const [quizTermPrice, setQuizTermPrice] = useState(settings.quizTermPriceEgp ?? 120);
+  const [storiesBundleEnabled, setStoriesBundleEnabled] = useState(
+    settings.storiesBundleEnabled !== false
+  );
+  const [storiesBundlePrice, setStoriesBundlePrice] = useState(
+    settings.storiesBundlePriceEgp ?? 300
+  );
   const [termPromoEnabled, setTermPromoEnabled] = useState(settings.termPromoEnabled !== false);
   const [termPromoDurationDays, setTermPromoDurationDays] = useState(
     settings.termPromoDurationDays ?? 120
@@ -365,6 +373,8 @@ export function AdminDashboardModal({
     setWhiteLabelPrice(settings.whiteLabelPriceEgp);
     setCertPrice(settings.aiCertificatePriceEgp);
     setQuizTermPrice(settings.quizTermPriceEgp ?? 120);
+    setStoriesBundleEnabled(settings.storiesBundleEnabled !== false);
+    setStoriesBundlePrice(settings.storiesBundlePriceEgp ?? 300);
     setTermPromoEnabled(settings.termPromoEnabled !== false);
     setTermPromoDurationDays(settings.termPromoDurationDays ?? 120);
     setTermPromoTitleAr(
@@ -948,6 +958,152 @@ export function AdminDashboardModal({
     setFeedback('');
   };
 
+  const handleGenerateStoryExcerpt = async (opts?: {
+    dataUrl?: string;
+    fileName?: string;
+    externalUrl?: string;
+    pdfSampleBase64?: string;
+    rawText?: string;
+    silentIfNoSource?: boolean;
+  }) => {
+    const activeDataUrl = opts?.dataUrl ?? stFileDataUrl;
+    const activeFileName = (opts?.fileName ?? stFileName).toLowerCase();
+    const activeExternal = (opts?.externalUrl ?? stExternalUrl).trim();
+
+    let fileBase64 = opts?.pdfSampleBase64 || '';
+    let mimeType = fileBase64 ? 'application/pdf' : '';
+    let rawText = opts?.rawText || '';
+
+    if (!fileBase64 && !rawText && activeDataUrl) {
+      const match = activeDataUrl.match(/^data:([^;]+);base64,(.+)$/);
+      if (match) {
+        const detectedMime = match[1].toLowerCase();
+        const b64 = match[2];
+        if (
+          detectedMime.startsWith('text/') ||
+          activeFileName.endsWith('.txt') ||
+          activeFileName.endsWith('.html') ||
+          activeFileName.endsWith('.md')
+        ) {
+          try {
+            const bin = atob(b64);
+            const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+            const decoded = new TextDecoder('utf-8').decode(bytes);
+            rawText = decoded.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          } catch {
+            rawText = '';
+          }
+        } else if (detectedMime === 'application/pdf' || detectedMime.startsWith('image/')) {
+          fileBase64 = b64;
+          mimeType = detectedMime;
+        }
+      }
+    }
+
+    if (!fileBase64 && !rawText.trim() && !activeExternal) {
+      if (!opts?.silentIfNoSource) {
+        setFeedback(
+          lang === 'ar'
+            ? 'أرفقي ملف القصة أو اختاري ملف PDF من جهازك باستخدام زر «قراءة من PDF كبير» ليقرأه الذكاء ويكتب المقتطف تلقائياً.'
+            : 'Attach the story file or pick a local PDF so AI can read it and write the excerpt.'
+        );
+      }
+      return;
+    }
+
+    setStGeneratingExcerpt(true);
+    if (!opts?.silentIfNoSource) setFeedback('');
+    try {
+      const resp = await fetch('/api/ai/story-excerpt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          titleAr: stTitleAr,
+          titleEn: stTitleEn,
+          levelLabel: stLevel,
+          fileBase64: fileBase64 || undefined,
+          mimeType: mimeType || undefined,
+          rawText: rawText || undefined,
+          externalUrl: !fileBase64 && !rawText ? activeExternal : undefined,
+        }),
+      });
+      const data = (await resp.json().catch(() => ({}))) as {
+        previewExcerpt?: string;
+        summaryAr?: string;
+        summaryEn?: string;
+        error?: string;
+      };
+      if (!resp.ok) {
+        throw new Error(data.error || 'Failed to generate excerpt');
+      }
+      if (data.previewExcerpt) {
+        setStPreview(data.previewExcerpt);
+      }
+      if (data.summaryAr && !stSummaryAr.trim()) {
+        setStSummaryAr(data.summaryAr);
+      }
+      if (data.summaryEn && !stSummaryEn.trim()) {
+        setStSummaryEn(data.summaryEn);
+      }
+      setFeedback(
+        lang === 'ar'
+          ? 'تمت قراءة القصة وكتابة المقتطف المجاني والملخص بالذكاء الاصطناعي بنجاح!'
+          : 'Story read and free excerpt & summary generated by AI!'
+      );
+    } catch (err) {
+      setFeedback(
+        err instanceof Error
+          ? err.message
+          : lang === 'ar'
+          ? 'تعذر توليد المقتطف تلقائياً، حاولي مرة أخرى.'
+          : 'Could not generate story excerpt automatically.'
+      );
+    } finally {
+      setStGeneratingExcerpt(false);
+    }
+  };
+
+  const handleStorySamplePdfPick = async (file: File | undefined) => {
+    if (!file) return;
+    const lower = file.name.toLowerCase();
+    if (file.type.startsWith('text/') || lower.endsWith('.txt') || lower.endsWith('.html') || lower.endsWith('.md')) {
+      try {
+        const txt = await file.text();
+        const cleaned = txt.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        await handleGenerateStoryExcerpt({ rawText: cleaned, fileName: file.name });
+      } catch {
+        setFeedback(lang === 'ar' ? 'تعذر قراءة الملف النصي.' : 'Failed to read text file.');
+      }
+      return;
+    }
+
+    if (file.type.startsWith('image/')) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        void handleGenerateStoryExcerpt({
+          dataUrl: String(reader.result || ''),
+          fileName: file.name,
+        });
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+
+    setStGeneratingExcerpt(true);
+    setFeedback('');
+    try {
+      const sample = await extractOpeningPdfSampleBase64(file, 3);
+      await handleGenerateStoryExcerpt({ pdfSampleBase64: sample.base64, fileName: file.name });
+    } catch {
+      setStGeneratingExcerpt(false);
+      setFeedback(
+        lang === 'ar'
+          ? 'تعذر قراءة صفحات الـ PDF (قد يكون محمياً بكلمة سر أو حجم الصفحة الواحدة كبير جداً).'
+          : 'Could not read PDF opening pages.'
+      );
+    }
+  };
+
   const handleAddStory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
@@ -1324,6 +1480,8 @@ export function AdminDashboardModal({
         whiteLabelPriceEgp: Number(whiteLabelPrice) || 0,
         aiCertificatePriceEgp: Number(certPrice) || 0,
         quizTermPriceEgp: Number(quizTermPrice) || 0,
+        storiesBundleEnabled,
+        storiesBundlePriceEgp: Math.max(0, Number(storiesBundlePrice) || 0),
         termPromoEnabled,
         termPromoDurationDays: safePromoDays,
         termPromoTitleAr: termPromoTitleAr.trim().slice(0, 140),
@@ -1848,6 +2006,11 @@ export function AdminDashboardModal({
       } else if (targetType === 'story') {
         const st = stories.find((s) => s.id === targetId);
         if (st) targetTitle = lang === 'ar' ? st.titleAr : st.titleEn;
+      } else if (targetType === 'stories_bundle') {
+        targetTitle =
+          lang === 'ar'
+            ? 'عرض كل القصص معاً (المكتبة الكاملة)'
+            : 'All Stories Complete Bundle';
       } else if (targetType === 'paper') {
         const pp = papers.find((p) => p.id === targetId);
         if (pp) targetTitle = lang === 'ar' ? pp.titleAr : pp.titleEn;
@@ -2822,7 +2985,48 @@ export function AdminDashboardModal({
             )}
 
             {tab === 'stories' && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="space-y-4">
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-xs font-extrabold text-amber-950">
+                      {lang === 'ar'
+                        ? `عرض كل القصص معاً: ${
+                            storiesBundleEnabled
+                              ? `مفعل بـ ${storiesBundlePrice} ج.م`
+                              : 'متوقف حالياً'
+                          }`
+                        : `All-Stories Bundle Offer: ${
+                            storiesBundleEnabled ? `Active at ${storiesBundlePrice} EGP` : 'Disabled'
+                          }`}
+                    </p>
+                    <p className="text-[11px] text-amber-900/80">
+                      {lang === 'ar'
+                        ? 'كل قصة تحتفظ بسعرها الفردي، ويظهر للعميل خيار شراء كل القصص معاً بالسعر المجمع. ولتسليم الباقة ولّدي كوداً من تبويب (الأكواد والتفعيل) واختاري "عرض كل القصص معاً".'
+                        : 'Each story keeps its own price while visitors see the combined bundle offer. Issue bundle codes from the Codes tab.'}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCodeTargetSelection('stories_bundle:all_stories');
+                        setTab('codes');
+                      }}
+                      className="px-3 py-1.5 text-xs font-bold bg-emerald-700 text-white rounded-lg hover:bg-emerald-600"
+                    >
+                      {lang === 'ar' ? 'توليد كود الباقة' : 'Issue Bundle Code'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTab('settings')}
+                      className="px-3 py-1.5 text-xs font-semibold bg-white border border-amber-300 text-amber-950 rounded-lg hover:bg-amber-100"
+                    >
+                      {lang === 'ar' ? 'تعديل سعر العرض' : 'Edit Bundle Price'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <form onSubmit={handleAddStory} className="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-bold text-slate-900">
@@ -2831,8 +3035,8 @@ export function AdminDashboardModal({
                           ? 'تعديل بيانات القصة والغلاف والسعر'
                           : 'Edit Story Details, Cover & Price'
                         : lang === 'ar'
-                        ? 'إضافة قصة إنجليزية جديدة'
-                        : 'Add New English Story'}
+                        ? 'إضافة قصة جديدة (عربي أو إنجليزي)'
+                        : 'Add New Story (Arabic or English)'}
                     </h3>
                     {editingStoryId && (
                       <button
@@ -2991,7 +3195,7 @@ export function AdminDashboardModal({
 
                   <textarea
                     rows={2}
-                    placeholder={lang === 'ar' ? 'ملخص القصة' : 'Summary'}
+                    placeholder={lang === 'ar' ? 'ملخص القصة (يُكتب تلقائياً مع المقتطف إذا تركتيه فارغاً)' : 'Summary (auto-filled by AI if left blank)'}
                     value={stSummaryAr}
                     onChange={(e) => {
                       setStSummaryAr(e.target.value);
@@ -2999,13 +3203,69 @@ export function AdminDashboardModal({
                     }}
                     className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
                   />
-                  <textarea
-                    rows={2}
-                    placeholder={lang === 'ar' ? 'مقتطف مجاني للقراءة' : 'Free preview excerpt'}
-                    value={stPreview}
-                    onChange={(e) => setStPreview(e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
-                  />
+
+                  <div className="bg-sky-50/70 border border-sky-200 rounded-xl p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-sky-950">
+                        {lang === 'ar'
+                          ? 'مقتطف مجاني للقراءة (يولده الذكاء الاصطناعي من القصة تلقائياً):'
+                          : 'Free Reading Excerpt (Auto-generated by AI from story):'}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={stGeneratingExcerpt}
+                        onClick={() => void handleGenerateStoryExcerpt()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-white bg-sky-900 rounded-lg hover:bg-sky-800 disabled:opacity-60"
+                      >
+                        <Wand2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {stGeneratingExcerpt
+                            ? lang === 'ar'
+                              ? 'جاري قراءة القصة بالذكاء...'
+                              : 'Reading story with AI...'
+                            : lang === 'ar'
+                            ? 'اقرأ القصة واكتب المقتطف تلقائياً'
+                            : 'Generate Excerpt & Summary with AI'}
+                        </span>
+                      </button>
+
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold text-sky-950 bg-white border border-sky-300 rounded-lg cursor-pointer hover:bg-sky-100">
+                        <FileText className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {lang === 'ar'
+                            ? 'قراءة من PDF كبير (أول 3 صفحات)'
+                            : 'Read from Large PDF (First 3 Pages)'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="application/pdf,.pdf,image/*,.txt,.html"
+                          disabled={stGeneratingExcerpt}
+                          className="hidden"
+                          onChange={(e) => {
+                            void handleStorySamplePdfPick(e.target.files?.[0]);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    </div>
+
+                    <textarea
+                      rows={3}
+                      dir="auto"
+                      placeholder={
+                        lang === 'ar'
+                          ? 'مقتطف مجاني للقراءة — سيُكتب تلقائياً عند رفع الملف أو الضغط على الزر أعلاه'
+                          : 'Free reading excerpt — auto-filled when uploading or clicking AI above'
+                      }
+                      value={stPreview}
+                      onChange={(e) => setStPreview(e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                    />
+                  </div>
+
                   <label className="flex items-center gap-2 px-3 py-2 text-xs bg-white border border-dashed border-slate-300 rounded-lg cursor-pointer hover:bg-slate-50">
                     <Upload className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                     <span className="truncate">{stFileName || (lang === 'ar' ? 'رفع ملف القصة (حتى 650 كيلوبايت)' : 'Attach story file (up to 650KB)')}</span>
@@ -3016,6 +3276,13 @@ export function AdminDashboardModal({
                         handleFileRead(e.target.files?.[0], (n, d) => {
                           setStFileName(n);
                           setStFileDataUrl(d);
+                          if (!stPreview.trim()) {
+                            void handleGenerateStoryExcerpt({
+                              dataUrl: d,
+                              fileName: n,
+                              silentIfNoSource: true,
+                            });
+                          }
                         })
                       }
                     />
@@ -3150,6 +3417,7 @@ export function AdminDashboardModal({
                     </div>
                   ))}
                 </div>
+              </div>
               </div>
             )}
 
@@ -4104,6 +4372,46 @@ export function AdminDashboardModal({
                   </div>
                 </div>
 
+                {/* All English Stories Bundle Offer Price & Toggle */}
+                <div className="bg-sky-50/70 border border-sky-200 rounded-xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-bold text-sky-950">
+                        {lang === 'ar'
+                          ? 'عرض كل القصص معاً (الباقة الشاملة)'
+                          : 'All Stories Together Bundle'}
+                      </h4>
+                      <p className="text-[11px] text-sky-900/80">
+                        {lang === 'ar'
+                          ? 'تظل كل قصة بسعرها الفردي، ويظهر فوق القصص عرض لشراء كل القصص معاً بهذا السعر.'
+                          : 'Keeps individual story prices while displaying a combined bundle deal above the library.'}
+                      </p>
+                    </div>
+                    <label className="inline-flex items-center gap-2 text-xs font-bold text-sky-950 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={storiesBundleEnabled}
+                        onChange={(e) => setStoriesBundleEnabled(e.target.checked)}
+                        className="rounded border-sky-400 text-sky-900"
+                      />
+                      <span>{lang === 'ar' ? 'تفعيل عرض كل القصص' : 'Enable Bundle Offer'}</span>
+                    </label>
+                  </div>
+                  <div className="max-w-xs">
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      {lang === 'ar' ? 'سعر كل القصص معاً (ج.م)' : 'All Stories Bundle Price (EGP)'}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100000}
+                      value={storiesBundlePrice}
+                      onChange={(e) => setStoriesBundlePrice(Math.max(0, Number(e.target.value) || 0))}
+                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg font-mono-num"
+                    />
+                  </div>
+                </div>
+
                 {/* Term Promo Banner & Auto-Expiry Settings */}
                 <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -4838,10 +5146,10 @@ export function AdminDashboardModal({
                     [
                       {
                         key: 'stories',
-                        titleAr: 'قسم القصص الإنجليزية المصورة',
-                        titleEn: 'Illustrated English Stories',
-                        noteAr: 'مقتطف مجاني للقراءة + شراء النسخة الكاملة',
-                        noteEn: 'Free excerpt preview + full story unlock',
+                        titleAr: 'قسم القصص المصوّرة (عربي وإنجليزي)',
+                        titleEn: 'Illustrated Stories (Arabic & English)',
+                        noteAr: 'مقتطف مجاني للقراءة + شراء القصة أو الباقة الكاملة',
+                        noteEn: 'Free excerpt preview + single story or full bundle unlock',
                       },
                       {
                         key: 'german-booklets',
@@ -5192,6 +5500,11 @@ export function AdminDashboardModal({
                         {lang === 'ar'
                           ? '★ فتح كل الملفات والحزم والقصص المدفوعة (VIP)'
                           : '★ Full Paid Library Access (VIP)'}
+                      </option>
+                      <option value="stories_bundle:all_stories">
+                        {lang === 'ar'
+                          ? `★ عرض كل القصص معاً (${settings.storiesBundlePriceEgp ?? 300} ج.م)`
+                          : `★ All Stories Bundle (${settings.storiesBundlePriceEgp ?? 300} EGP)`}
                       </option>
                       {resources
                         .filter((r) => r.isPaid)
