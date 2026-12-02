@@ -132,7 +132,7 @@ export function CertificateStudio({
     }
   };
 
-  const handleDownloadSample = () => {
+  const downloadCertificatePng = (withWatermark: boolean) => {
     const canvas = document.createElement('canvas');
     canvas.width = 1400;
     canvas.height = 980;
@@ -191,14 +191,16 @@ export function CertificateStudio({
     ctx.font = '22px sans-serif';
     ctx.fillText(`Awarded by: ${teacherName}`, canvas.width / 2, 845);
 
-    // Watermark for free preview
-    ctx.save();
-    ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate(-0.32);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.08)';
-    ctx.font = 'bold 92px sans-serif';
-    ctx.fillText('SAMPLE PREVIEW', 0, 0);
-    ctx.restore();
+    if (withWatermark) {
+      // Watermark for free preview
+      ctx.save();
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(-0.32);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.08)';
+      ctx.font = 'bold 92px sans-serif';
+      ctx.fillText('SAMPLE PREVIEW', 0, 0);
+      ctx.restore();
+    }
 
     const loadOptionalImage = (src?: string): Promise<HTMLImageElement | null> =>
       new Promise((resolve) => {
@@ -249,11 +251,16 @@ export function CertificateStudio({
       }
 
       const link = document.createElement('a');
-      link.download = `Certificate_Preview_${studentName.replace(/\s+/g, '_')}.png`;
+      const safeName = (studentName || 'Student').replace(/\s+/g, '_');
+      link.download = withWatermark
+        ? `Certificate_Preview_${safeName}.png`
+        : `Certificate_HD_${safeName}.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
     });
   };
+
+  const handleDownloadSample = () => downloadCertificatePng(true);
 
   const activeTheme = THEME_STYLES[theme];
 
@@ -491,6 +498,7 @@ export function CertificateStudio({
                     itemTitle: `AI Appreciation Certificate — ${studentName} (${grade})`,
                     amountEgp: settings.aiCertificatePriceEgp,
                     extraNote: `Theme: ${THEME_STYLES[theme].nameEn} | Achievement: ${achievement}`,
+                    onUnlockedDownload: () => downloadCertificatePng(false),
                   })
                 }
                 className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-amber-600 rounded-xl hover:bg-amber-700 transition-colors whitespace-nowrap"

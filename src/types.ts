@@ -58,6 +58,7 @@ export interface AcademySettings {
   logoDataUrl?: string;
   instapayHandle: string;
   instapayUrl?: string;
+  vodafoneCashNumber?: string;
   whatsappNumber: string;
   contactEmail?: string;
   whiteLabelPriceEgp: number;
@@ -271,10 +272,13 @@ export interface OrderRecord {
     | 'certificate'
     | 'paper'
     | 'quiz_term'
-    | 'german_booklet';
+    | 'german_booklet'
+    | 'general';
   itemTitle: string;
   amountEgp: number;
   customerName: string;
+  requestedCategory?: string;
+  customerMessage?: string;
   customBrandingName?: string;
   instapayRef?: string;
   status: 'pending_whatsapp' | 'confirmed';
@@ -321,6 +325,7 @@ export interface PaymentIntent {
   allowCustomBranding?: boolean;
   defaultBrandingName?: string;
   extraNote?: string;
+  onUnlockedDownload?: (customBrandingName?: string) => void;
 }
 
 export const GRADES: GradeInfo[] = [

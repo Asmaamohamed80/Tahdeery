@@ -39,7 +39,7 @@ service cloud.firestore {
           'seeded', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'academyNameEn', 'academyNameAr', 'logoDataUrl', 'instapayHandle', 'instapayUrl',
+          'academyNameEn', 'academyNameAr', 'logoDataUrl', 'instapayHandle', 'instapayUrl', 'vodafoneCashNumber',
           'whatsappNumber', 'contactEmail', 'whiteLabelPriceEgp', 'aiCertificatePriceEgp', 'quizTermPriceEgp',
           'storiesBundleEnabled', 'storiesBundlePriceEgp',
           'termPromoEnabled', 'termPromoTitleAr', 'termPromoTitleEn', 'termPromoSubtitleAr',
@@ -51,6 +51,7 @@ service cloud.firestore {
         && (!data.keys().hasAny(['logoDataUrl']) || (data.logoDataUrl is string && data.logoDataUrl.size() <= 150000))
         && data.instapayHandle is string && data.instapayHandle.size() >= 2 && data.instapayHandle.size() <= 120
         && (!data.keys().hasAny(['instapayUrl']) || (data.instapayUrl is string && data.instapayUrl.size() <= 300))
+        && (!data.keys().hasAny(['vodafoneCashNumber']) || (data.vodafoneCashNumber is string && data.vodafoneCashNumber.size() >= 4 && data.vodafoneCashNumber.size() <= 30))
         && data.whatsappNumber is string && data.whatsappNumber.size() >= 6 && data.whatsappNumber.size() <= 25
         && (!data.keys().hasAny(['contactEmail']) || (data.contactEmail is string && data.contactEmail.size() <= 160))
         && data.whiteLabelPriceEgp is number && data.whiteLabelPriceEgp >= 0 && data.whiteLabelPriceEgp <= 100000
@@ -235,12 +236,15 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'itemType', 'itemTitle', 'amountEgp', 'customerName',
+          'requestedCategory', 'customerMessage',
           'customBrandingName', 'instapayRef', 'status', 'ownerUid', 'createdAt'
         ])
-        && data.itemType in ['activity', 'worksheet', 'worksheet_pack', 'exam', 'story', 'story_bundle', 'whitelabel', 'certificate', 'paper', 'quiz_term', 'german_booklet']
+        && data.itemType in ['activity', 'worksheet', 'worksheet_pack', 'exam', 'story', 'story_bundle', 'whitelabel', 'certificate', 'paper', 'quiz_term', 'german_booklet', 'general']
         && data.itemTitle is string && data.itemTitle.size() >= 2 && data.itemTitle.size() <= 180
         && data.amountEgp is number && data.amountEgp >= 0 && data.amountEgp <= 100000
         && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+        && (!data.keys().hasAny(['requestedCategory']) || (data.requestedCategory is string && data.requestedCategory.size() <= 60))
+        && (!data.keys().hasAny(['customerMessage']) || (data.customerMessage is string && data.customerMessage.size() <= 500))
         && (!data.keys().hasAny(['customBrandingName']) || (data.customBrandingName is string && data.customBrandingName.size() <= 120))
         && (!data.keys().hasAny(['instapayRef']) || (data.instapayRef is string && data.instapayRef.size() <= 120))
         && data.status in ['pending_whatsapp', 'confirmed']
@@ -456,7 +460,7 @@ service cloud.firestore {
       allow create: if isValidId(settingId) && isAdmin() && isValidSettings(incoming()) && incoming().updatedAt == request.time;
       allow update: if isValidId(settingId) && isAdmin() && isValidSettings(incoming()) && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'academyNameEn', 'academyNameAr', 'logoDataUrl', 'instapayHandle', 'instapayUrl',
+          'academyNameEn', 'academyNameAr', 'logoDataUrl', 'instapayHandle', 'instapayUrl', 'vodafoneCashNumber',
           'whatsappNumber', 'contactEmail', 'whiteLabelPriceEgp', 'aiCertificatePriceEgp', 'quizTermPriceEgp',
           'storiesBundleEnabled', 'storiesBundlePriceEgp',
           'termPromoEnabled', 'termPromoTitleAr', 'termPromoTitleEn', 'termPromoSubtitleAr',

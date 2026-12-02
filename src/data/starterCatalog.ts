@@ -15,8 +15,9 @@ import type {
 export const DEFAULT_SETTINGS: AcademySettings = {
   academyNameEn: 'LinguaCraft English Academy',
   academyNameAr: 'أكاديمية لينجوا كرافت للغة الإنجليزية',
-  instapayHandle: 'linguacraft@instapay',
-  instapayUrl: 'https://ipn.eg/S/linguacraft/instapay',
+  instapayHandle: '01000000000',
+  instapayUrl: '',
+  vodafoneCashNumber: '01000000000',
   whatsappNumber: '201000000000',
   contactEmail: 'lailafarag210@gmail.com',
   whiteLabelPriceEgp: 75,
@@ -369,12 +370,14 @@ export const STARTER_PAPERS: Omit<OfficialPaper, 'authorUid' | 'createdAt'>[] = 
     descriptionAr:
       'كتاب Senior Teacher الشامل للمعلم — يمكنك رفع صورة الغلاف وملف الكتاب من لوحة الأدمن وتحديد مجاني أو مدفوع.',
     coverUrl: '',
-    fileName: 'Senior_Teacher_Book.html',
+    fileName: 'Senior_Teacher_Book.pdf',
     isPaid: false,
     priceEgp: 0,
     contentText: `SENIOR TEACHER BOOK — REFERENCE EDITION
 Prepared for English Teachers & Classroom Instruction.
-Note: Upload your full PDF or Google Drive link and custom book cover from the Admin Panel (Papers & Books tab -> Edit).`,
+
+ملاحظة للإدارة: لرفع ملف الكتاب الكامل PDF (أو رابط Google Drive للكتب الكبيرة) مع صورة الغلاف:
+ادخلي لوحة الأدمن -> الأوراق الرسمية والكتب -> تعديل على كتاب Senior Teacher -> ارفقي ملف الـ PDF أو رابط Google Drive ثم اضغطي حفظ التعديلات.`,
   },
   {
     id: 'paper_quran_dotted_booklet',
@@ -511,8 +514,8 @@ export const STARTER_NEWS: Omit<NewsItem, 'authorUid' | 'createdAt'>[] = [
     id: 'news_whitelabel_exams',
     titleEn: 'Custom White-Label Exams & Booklets for Teachers & Centers',
     titleAr: 'خدمة تجهيز الامتحانات والمذكرات باسمك أو اسم السنتر بدون لوجو',
-    bodyEn: 'You can now request any exam or revision booklet customized with your personal teacher name or educational center branding via InstaPay and WhatsApp.',
-    bodyAr: 'يمكنك الآن طلب أي امتحان أو مذكرة من مكتبة المنصة مطبوعة باسمك أو اسم السنتر الخاص بك بدون شعار الموقع عبر إنستاباي والواتساب.',
+    bodyEn: 'You can now request any exam or revision booklet customized with your personal teacher name or educational center branding via Vodafone Cash and WhatsApp.',
+    bodyAr: 'يمكنك الآن طلب أي امتحان أو مذكرة من مكتبة المنصة مطبوعة باسمك أو اسم السنتر الخاص بك بدون شعار الموقع عبر فودافون كاش والواتساب.',
     tagEn: 'Teacher Services',
     tagAr: 'خدمات المعلمين',
   },

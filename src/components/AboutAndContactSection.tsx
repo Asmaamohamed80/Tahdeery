@@ -23,7 +23,10 @@ const PUBLISHER_DOMAIN = 'tahdeery.vercel.app';
 
 type ContactTopic = 'general' | 'affiliate' | 'subscription' | 'curriculum';
 
-export function AboutAndContactSection({ lang, settings }: AboutAndContactSectionProps) {
+export function AboutAndContactSection({
+  lang,
+  settings,
+}: AboutAndContactSectionProps) {
   const labels = t(lang);
   const academyName = lang === 'ar' ? settings.academyNameAr : settings.academyNameEn;
   const publisherEmail = (settings.contactEmail || DEFAULT_CONTACT_EMAIL).trim() || DEFAULT_CONTACT_EMAIL;

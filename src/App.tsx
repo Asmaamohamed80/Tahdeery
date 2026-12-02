@@ -1189,7 +1189,10 @@ export default function App() {
             }}
           />
 
-          <AboutAndContactSection lang={lang} settings={settings} />
+          <AboutAndContactSection
+            lang={lang}
+            settings={settings}
+          />
         </>
       )}
 
@@ -1563,7 +1566,7 @@ export default function App() {
                             <span>
                               {item.isPaid
                                 ? lang === 'ar'
-                                  ? 'مفعّل بكود — تحميل الآن'
+                                  ? 'مفعّل — تحميل الآن'
                                   : 'Unlocked — Download'
                                 : labels.downloadBtn}
                             </span>
@@ -1605,6 +1608,21 @@ export default function App() {
                                 amountEgp: item.priceEgp,
                                 targetType: 'resource',
                                 targetId: item.id,
+                                onUnlockedDownload: () =>
+                                  downloadTextOrHtmlFile({
+                                    fileName: item.fileName || `${item.id}.html`,
+                                    title: lang === 'ar' ? item.titleAr : item.titleEn,
+                                    subtitle: `${lang === 'ar' ? gradeMeta?.nameAr : gradeMeta?.nameEn} · ${categoryText}`,
+                                    bodyText: item.contentText,
+                                    fileDataUrl: item.fileDataUrl,
+                                    externalUrl: item.externalUrl,
+                                    brandHeader:
+                                      lang === 'ar' ? settings.academyNameAr : settings.academyNameEn,
+                                    logoDataUrl: settings.logoDataUrl,
+                                    analyticsSection: 'grades',
+                                    analyticsItemId: item.id,
+                                    analyticsLang: lang,
+                                  }),
                               })
                             }
                             className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-sky-900 rounded-xl hover:bg-sky-800 transition-colors whitespace-nowrap"
@@ -1628,6 +1646,22 @@ export default function App() {
                               }`,
                               amountEgp: settings.whiteLabelPriceEgp,
                               allowCustomBranding: true,
+                              onUnlockedDownload: (customBrand) =>
+                                downloadTextOrHtmlFile({
+                                  fileName: `Custom_${item.fileName || `${item.id}.html`}`,
+                                  title: lang === 'ar' ? item.titleAr : item.titleEn,
+                                  subtitle: `${lang === 'ar' ? gradeMeta?.nameAr : gradeMeta?.nameEn} · ${categoryText}`,
+                                  bodyText: item.contentText,
+                                  fileDataUrl: item.fileDataUrl,
+                                  externalUrl: item.externalUrl,
+                                  brandHeader:
+                                    customBrand ||
+                                    (lang === 'ar' ? settings.academyNameAr : settings.academyNameEn),
+                                  logoDataUrl: customBrand ? undefined : settings.logoDataUrl,
+                                  analyticsSection: 'grades',
+                                  analyticsItemId: item.id,
+                                  analyticsLang: lang,
+                                }),
                             })
                           }
                           className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl hover:bg-slate-100 transition-colors whitespace-nowrap"
@@ -1716,8 +1750,8 @@ export default function App() {
 
                     <p className="text-sm text-sky-100/90 leading-relaxed max-w-2xl">
                       {lang === 'ar'
-                        ? 'بدلاً من شراء كل قصة بمفردها، اطلب مكتبة القصص كاملة (العربية والإنجليزية) دفعة واحدة بكود تفعيل فوري يفتح لك كل القصص الحالية والجديدة.'
-                        : 'Instead of unlocking stories one by one, get the entire Arabic & English illustrated stories library with one instant activation code.'}
+                        ? 'بدلاً من شراء كل قصة بمفردها، افتح مكتبة القصص كاملة (العربية والإنجليزية) دفعة واحدة بمجرد رفع صورة رسالة الدفع لتفتح لك كل القصص الحالية والجديدة فوراً.'
+                        : 'Instead of unlocking stories one by one, unlock the entire Arabic & English illustrated stories library immediately by uploading your payment screenshot.'}
                     </p>
                   </div>
 
@@ -1778,8 +1812,8 @@ export default function App() {
                         >
                           <span>
                             {lang === 'ar'
-                              ? `اطلب كل القصص معاً · ${bundlePrice} ${labels.egp}`
-                              : `Get All Stories · ${bundlePrice} ${labels.egp}`}
+                              ? `ادفع وافتح كل القصص · ${bundlePrice} ${labels.egp}`
+                              : `Pay & Unlock All Stories · ${bundlePrice} ${labels.egp}`}
                           </span>
                         </button>
                         <button
@@ -1910,6 +1944,21 @@ export default function App() {
                               amountEgp: story.priceEgp,
                               targetType: 'story',
                               targetId: story.id,
+                              onUnlockedDownload: () =>
+                                downloadTextOrHtmlFile({
+                                  fileName: story.fileName || `${story.id}.html`,
+                                  title: lang === 'ar' ? story.titleAr : story.titleEn,
+                                  subtitle: story.levelLabel,
+                                  bodyText: story.previewExcerpt,
+                                  fileDataUrl: story.fileDataUrl,
+                                  externalUrl: story.externalUrl,
+                                  brandHeader:
+                                    lang === 'ar' ? settings.academyNameAr : settings.academyNameEn,
+                                  logoDataUrl: settings.logoDataUrl,
+                                  analyticsSection: 'stories',
+                                  analyticsItemId: story.id,
+                                  analyticsLang: lang,
+                                }),
                             })
                           }
                           className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-sky-900 rounded-xl hover:bg-sky-800 whitespace-nowrap"
@@ -2206,6 +2255,21 @@ export default function App() {
                               amountEgp: paper.priceEgp,
                               targetType: 'paper',
                               targetId: paper.id,
+                              onUnlockedDownload: () =>
+                                downloadTextOrHtmlFile({
+                                  fileName: paper.fileName || `${paper.id}.html`,
+                                  title: lang === 'ar' ? paper.titleAr : paper.titleEn,
+                                  subtitle: lang === 'ar' ? paper.categoryAr : paper.categoryEn,
+                                  bodyText: paper.contentText,
+                                  fileDataUrl: paper.fileDataUrl,
+                                  externalUrl: paper.externalUrl,
+                                  brandHeader:
+                                    lang === 'ar' ? settings.academyNameAr : settings.academyNameEn,
+                                  logoDataUrl: settings.logoDataUrl,
+                                  analyticsSection: 'papers',
+                                  analyticsItemId: paper.id,
+                                  analyticsLang: lang,
+                                }),
                             })
                           }
                           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-sky-900 rounded-xl hover:bg-sky-800 whitespace-nowrap shrink-0 transition-colors"
@@ -2658,6 +2722,21 @@ export default function App() {
                         amountEgp: chosen.priceEgp,
                         targetType: 'story',
                         targetId: chosen.id,
+                        onUnlockedDownload: () =>
+                          downloadTextOrHtmlFile({
+                            fileName: chosen.fileName || `${chosen.id}.html`,
+                            title: lang === 'ar' ? chosen.titleAr : chosen.titleEn,
+                            subtitle: chosen.levelLabel,
+                            bodyText: chosen.previewExcerpt,
+                            fileDataUrl: chosen.fileDataUrl,
+                            externalUrl: chosen.externalUrl,
+                            brandHeader:
+                              lang === 'ar' ? settings.academyNameAr : settings.academyNameEn,
+                            logoDataUrl: settings.logoDataUrl,
+                            analyticsSection: 'stories',
+                            analyticsItemId: chosen.id,
+                            analyticsLang: lang,
+                          }),
                       });
                     }}
                     className="px-4 py-2 text-xs font-semibold text-white bg-sky-900 rounded-lg hover:bg-sky-800"
@@ -2687,11 +2766,25 @@ export default function App() {
             amountEgp: res.priceEgp,
             targetType: 'resource',
             targetId: res.id,
+            onUnlockedDownload: () =>
+              downloadTextOrHtmlFile({
+                fileName: res.fileName || `${res.id}.html`,
+                title: lang === 'ar' ? res.titleAr : res.titleEn,
+                subtitle: labels.interactiveLabel,
+                bodyText: res.contentText,
+                fileDataUrl: res.fileDataUrl,
+                externalUrl: res.externalUrl,
+                brandHeader: lang === 'ar' ? settings.academyNameAr : settings.academyNameEn,
+                logoDataUrl: settings.logoDataUrl,
+                analyticsSection: 'grades',
+                analyticsItemId: res.id,
+                analyticsLang: lang,
+              }),
           })
         }
       />
 
-      {/* InstaPay -> WhatsApp Payment Modal */}
+      {/* Vodafone Cash -> WhatsApp Payment Modal */}
       <PaymentModal
         intent={paymentIntent}
         settings={settings}

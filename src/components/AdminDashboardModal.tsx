@@ -247,8 +247,13 @@ export function AdminDashboardModal({
   const [academyNameAr, setAcademyNameAr] = useState(settings.academyNameAr);
   const [academyNameEn, setAcademyNameEn] = useState(settings.academyNameEn);
   const [logoDataUrl, setLogoDataUrl] = useState(settings.logoDataUrl || '');
-  const [instapayHandle, setInstapayHandle] = useState(settings.instapayHandle);
-  const [instapayUrl, setInstapayUrl] = useState(settings.instapayUrl || '');
+  const [vodafoneCashNumber, setVodafoneCashNumber] = useState(
+    settings.vodafoneCashNumber ||
+      (settings.instapayHandle && !settings.instapayHandle.includes('@')
+        ? settings.instapayHandle
+        : settings.whatsappNumber) ||
+      '01000000000'
+  );
   const [whatsappNumber, setWhatsappNumber] = useState(settings.whatsappNumber);
   const [contactEmail, setContactEmail] = useState(settings.contactEmail || 'lailafarag210@gmail.com');
   const [whiteLabelPrice, setWhiteLabelPrice] = useState(settings.whiteLabelPriceEgp);
@@ -366,8 +371,13 @@ export function AdminDashboardModal({
     setAcademyNameAr(settings.academyNameAr);
     setAcademyNameEn(settings.academyNameEn);
     setLogoDataUrl(settings.logoDataUrl || '');
-    setInstapayHandle(settings.instapayHandle);
-    setInstapayUrl(settings.instapayUrl || '');
+    setVodafoneCashNumber(
+      settings.vodafoneCashNumber ||
+        (settings.instapayHandle && !settings.instapayHandle.includes('@')
+          ? settings.instapayHandle
+          : settings.whatsappNumber) ||
+        '01000000000'
+    );
     setWhatsappNumber(settings.whatsappNumber);
     setContactEmail(settings.contactEmail || 'lailafarag210@gmail.com');
     setWhiteLabelPrice(settings.whiteLabelPriceEgp);
@@ -1468,14 +1478,17 @@ export function AdminDashboardModal({
     const cleanEn = (academyNameEn.trim() || settings.academyNameEn).slice(0, 100);
     const cleanAr = (academyNameAr.trim() || settings.academyNameAr).slice(0, 100);
     const safePromoDays = Math.max(1, Math.min(1000, Number(termPromoDurationDays) || 120));
+    const cleanVf = (vodafoneCashNumber.trim() || whatsappNumber.trim() || '01000000000').slice(0, 30);
+    const cleanWa = (whatsappNumber.trim() || '201000000000').slice(0, 25);
     try {
       await setDoc(doc(db, 'settings', 'global'), {
         academyNameEn: cleanEn.length >= 2 ? cleanEn : 'LinguaCraft Academy',
         academyNameAr: cleanAr.length >= 2 ? cleanAr : 'أكاديمية اللغات',
         ...(logoDataUrl ? { logoDataUrl: logoDataUrl.slice(0, 150000) } : {}),
-        instapayHandle: instapayHandle.slice(0, 120),
-        instapayUrl: instapayUrl.slice(0, 300),
-        whatsappNumber: whatsappNumber.slice(0, 25),
+        instapayHandle: cleanVf.slice(0, 120),
+        instapayUrl: '',
+        vodafoneCashNumber: cleanVf,
+        whatsappNumber: cleanWa,
         contactEmail: (contactEmail.trim() || 'lailafarag210@gmail.com').slice(0, 160),
         whiteLabelPriceEgp: Number(whiteLabelPrice) || 0,
         aiCertificatePriceEgp: Number(certPrice) || 0,
@@ -2239,7 +2252,7 @@ export function AdminDashboardModal({
                     ['papers', lang === 'ar' ? `الأوراق والكتب (${papers.length})` : `Papers & Books (${papers.length})`],
                     ['news', lang === 'ar' ? 'الأخبار' : 'News'],
                     ['links', lang === 'ar' ? 'روابط البوستات' : 'Post Links'],
-                    ['settings', lang === 'ar' ? 'الإعدادات واللوجو والأسعار' : 'Logo, InstaPay & Pricing'],
+                    ['settings', lang === 'ar' ? 'الإعدادات واللوجو والأسعار' : 'Logo, Vodafone Cash & Pricing'],
                     ['orders', lang === 'ar' ? 'الطلبات' : 'Orders'],
                   ] as const
                 ).map(([id, label]) => (
@@ -2423,7 +2436,7 @@ export function AdminDashboardModal({
                           checked={resPaid}
                           onChange={(e) => setResPaid(e.target.checked)}
                         />
-                        <span>{lang === 'ar' ? 'مدفوع (إنستاباي)' : 'Paid'}</span>
+                        <span>{lang === 'ar' ? 'مدفوع (فودافون كاش)' : 'Paid'}</span>
                       </label>
                       <label className="inline-flex items-center gap-1.5">
                         <input
@@ -3104,7 +3117,7 @@ export function AdminDashboardModal({
                     <span className="font-semibold text-slate-800">
                       {lang === 'ar'
                         ? 'قصة مدفوعة (يفتح بالشراء أو كود التفعيل)'
-                        : 'Paid Story (Requires InstaPay / Code)'}
+                        : 'Paid Story (Requires Vodafone Cash / Code)'}
                     </span>
                     <input
                       type="checkbox"
@@ -4284,44 +4297,62 @@ export function AdminDashboardModal({
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    {lang === 'ar' ? 'عنوان حساب إنستاباي (IPA / Handle)' : 'InstaPay Handle'}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={instapayHandle}
-                    onChange={(e) => setInstapayHandle(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    {lang === 'ar' ? 'رابط الدفع المباشر لإنستاباي (اختياري)' : 'InstaPay Payment Link (Optional)'}
-                  </label>
-                  <input
-                    type="text"
-                    value={instapayUrl}
-                    onChange={(e) => setInstapayUrl(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg"
-                  />
+                <div className="bg-rose-50/70 border border-rose-200 rounded-xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-rose-900">
+                      {lang === 'ar'
+                        ? 'بيانات الدفع (فودافون كاش) واستقبال رسائل العملاء (واتساب)'
+                        : 'Vodafone Cash Payment & WhatsApp Order Desk'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const waDigits = whatsappNumber.replace(/[^0-9]/g, '');
+                        const local =
+                          waDigits.startsWith('201') && waDigits.length === 12
+                            ? `0${waDigits.slice(2)}`
+                            : whatsappNumber;
+                        if (local) setVodafoneCashNumber(local);
+                      }}
+                      className="text-[11px] font-bold text-rose-800 hover:underline"
+                    >
+                      {lang === 'ar' ? 'استخدام رقم الواتس كفودافون كاش' : 'Use WhatsApp number as Vodafone Cash'}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        {lang === 'ar' ? 'رقم فودافون كاش للتحويل (مثال: 010...)' : 'Vodafone Cash Number (e.g. 010...)'}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        dir="ltr"
+                        value={vodafoneCashNumber}
+                        onChange={(e) => setVodafoneCashNumber(e.target.value)}
+                        placeholder="01000000000"
+                        className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        {lang === 'ar' ? 'رقم الواتساب بالصيغة الدولية (مثال: 2010...)' : 'WhatsApp Number (e.g. 2010...)'}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        dir="ltr"
+                        value={whatsappNumber}
+                        onChange={(e) => setWhatsappNumber(e.target.value)}
+                        placeholder="201000000000"
+                        className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg font-mono"
+                      />
+                    </div>
+                  </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      {lang === 'ar' ? 'رقم الواتساب بالصيغة الدولية (مثال: 2010...)' : 'WhatsApp Number (e.g. 2010...)'}
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      dir="ltr"
-                      value={whatsappNumber}
-                      onChange={(e) => setWhatsappNumber(e.target.value)}
-                      className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg"
-                    />
-                  </div>
-                  <div>
+                  <div className="sm:col-span-2">
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       {lang === 'ar' ? 'البريد الإلكتروني الرسمي للتواصل والشراكات' : 'Official Contact & Partnerships Email'}
                     </label>
@@ -5084,13 +5115,21 @@ export function AdminDashboardModal({
                   orders.map((order) => (
                     <div key={order.id} className="p-4 flex flex-wrap items-center justify-between gap-4 bg-white">
                       <div>
-                        <p className="text-sm font-semibold text-slate-900">{order.itemTitle}</p>
+                        <p className="text-sm font-semibold text-slate-900">
+                          {order.requestedCategory ? `[${order.requestedCategory}] ` : ''}
+                          {order.itemTitle}
+                        </p>
                         <p className="text-xs text-slate-500">
-                          {order.customerName} · {order.amountEgp} EGP ·{' '}
+                          {order.customerName} · {order.amountEgp > 0 ? `${order.amountEgp} EGP · ` : ''}
                           {order.customBrandingName ? `Brand: ${order.customBrandingName} · ` : ''}
-                          {order.instapayRef ? `Ref: ${order.instapayRef} · ` : ''}
+                          {order.instapayRef ? `Wallet: ${order.instapayRef} · ` : ''}
                           {order.status}
                         </p>
+                        {order.customerMessage && (
+                          <p className="text-xs text-slate-700 mt-1 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                            {order.customerMessage}
+                          </p>
+                        )}
                       </div>
                       {order.status !== 'confirmed' && (
                         <div className="flex flex-wrap items-center gap-2">
@@ -5483,7 +5522,7 @@ export function AdminDashboardModal({
                   </h3>
                   <p className="text-xs text-slate-600 leading-relaxed">
                     {lang === 'ar'
-                      ? 'بعد ما العميل يحوّل إنستاباي، ولّدي كوداً هنا وانسخيه في الواتساب — بمجرد ما يكتبه في الموقع يفتحله الملف فوراً.'
+                      ? 'بعد ما العميل يحوّل فودافون كاش ويبعتلك الرسالة، ولّدي كوداً هنا وانسخيه في الواتساب — بمجرد ما يكتبه في الموقع يفتحله الملف فوراً.'
                       : 'Generate a code for any paid item or full VIP access and send it to the customer on WhatsApp.'}
                   </p>
 
@@ -5584,7 +5623,7 @@ export function AdminDashboardModal({
                         type="text"
                         value={codeNote}
                         onChange={(e) => setCodeNote(e.target.value)}
-                        placeholder={lang === 'ar' ? 'أ. أحمد — إنستاباي' : 'Client name'}
+                        placeholder={lang === 'ar' ? 'أ. أحمد — فودافون كاش' : 'Client name'}
                         className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
                       />
                     </div>
@@ -5760,7 +5799,7 @@ export function AdminDashboardModal({
               <div className="flex items-center gap-2 shrink-0">
                 {previewFile.fileDataUrl && (
                   <a
-                    href={previewFile.fileDataUrl}
+                    href={previewBlobUrl || previewFile.fileDataUrl}
                     download={previewFile.fileName || 'file'}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-sky-900 text-white rounded-lg hover:bg-sky-800"
                   >
@@ -5810,7 +5849,7 @@ export function AdminDashboardModal({
                     {previewFile.fileName}
                   </p>
                   <a
-                    href={previewFile.fileDataUrl}
+                    href={previewBlobUrl || previewFile.fileDataUrl}
                     download={previewFile.fileName || 'file'}
                     className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-sky-900 text-white rounded-lg hover:bg-sky-800"
                   >

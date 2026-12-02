@@ -130,8 +130,8 @@ export function GermanConversationsSection({
             </h2>
             <p className="text-slate-600 text-base leading-relaxed">
               {lang === 'ar'
-                ? 'مذكرات عملية مرتبة حسب المواقف والمستويات (A1 – B1) جاهزة للطباعة والمذاكرة، تضم الحوار بالألمانية والنطق التقريبي والترجمة العربية. جرب سماع العينة مجاناً وافتح المذكرة كاملة عبر إنستاباي والواتساب.'
-                : 'Structured German dialogue booklets (A1–B1) with Arabic translation and phonetic pronunciation guides. Listen to free dialogue previews and unlock the complete printable edition via InstaPay & WhatsApp.'}
+                ? 'مذكرات عملية مرتبة حسب المواقف والمستويات (A1 – B1) جاهزة للطباعة والمذاكرة، تضم الحوار بالألمانية والنطق التقريبي والترجمة العربية. جرب سماع العينة مجاناً وافتح المذكرة كاملة عبر فودافون كاش والواتساب.'
+                : 'Structured German dialogue booklets (A1–B1) with Arabic translation and phonetic pronunciation guides. Listen to free dialogue previews and unlock the complete printable edition via Vodafone Cash & WhatsApp.'}
             </p>
           </div>
 
@@ -304,6 +304,7 @@ export function GermanConversationsSection({
                             amountEgp: booklet.priceEgp,
                             targetType: 'german_booklet',
                             targetId: booklet.id,
+                            onUnlockedDownload: () => handleDownloadBooklet(booklet),
                           })
                         }
                         className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-sky-900 rounded-xl hover:bg-sky-800 transition-colors text-center"
@@ -423,6 +424,7 @@ export function GermanConversationsSection({
                       amountEgp: target.priceEgp,
                       targetType: 'german_booklet',
                       targetId: target.id,
+                      onUnlockedDownload: () => handleDownloadBooklet(target),
                     });
                   }}
                   className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-sky-900 rounded-xl hover:bg-sky-800"
@@ -430,8 +432,8 @@ export function GermanConversationsSection({
                   <Lock className="w-4 h-4" />
                   <span>
                     {lang === 'ar'
-                      ? `شراء المذكرة كاملة · ${previewBooklet.priceEgp} ${labels.egp}`
-                      : `Unlock Full Booklet · ${previewBooklet.priceEgp} ${labels.egp}`}
+                      ? `ادفع وحمّل المذكرة · ${previewBooklet.priceEgp} ${labels.egp}`
+                      : `Pay & Download Booklet · ${previewBooklet.priceEgp} ${labels.egp}`}
                   </span>
                 </button>
               )}

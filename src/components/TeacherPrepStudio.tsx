@@ -174,7 +174,7 @@ HOMEWORK:
 ${homework}`;
 
     downloadTextOrHtmlFile({
-      fileName: `${lessonTitle.replace(/[^a-zA-Z0-9]+/g, '_')}_Prep.html`,
+      fileName: `${lessonTitle.replace(/[^a-zA-Z0-9]+/g, '_')}_Prep.pdf`,
       title: lessonTitle,
       subtitle: `${gradeLabel} · ${unitTitle}`,
       bodyText: body,

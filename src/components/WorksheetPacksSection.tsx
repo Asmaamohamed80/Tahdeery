@@ -246,7 +246,7 @@ export function WorksheetPacksSection({
                         isItemUnlocked(unlockedState, pack.id) ? (
                           <span className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold text-emerald-800 bg-emerald-100 border border-emerald-300 rounded-xl whitespace-nowrap">
                             <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>{lang === 'ar' ? 'مفعّلة بكود' : 'Unlocked'}</span>
+                            <span>{lang === 'ar' ? 'مفعّلة — مفتوحة' : 'Unlocked'}</span>
                           </span>
                         ) : (
                           <button
@@ -260,13 +260,14 @@ export function WorksheetPacksSection({
                                   lang === 'ar' ? pack.titleAr : pack.titleEn
                                 }`,
                                 amountEgp: pack.priceEgp,
+                                onUnlockedDownload: () => setActivePack(pack),
                               })
                             }
                             className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-amber-950 bg-amber-100 border border-amber-300 rounded-xl hover:bg-amber-200 transition-colors whitespace-nowrap"
                           >
                             <Lock className="w-3.5 h-3.5" />
                             <span>
-                              {pack.priceEgp} {labels.egp}
+                              {lang === 'ar' ? 'ادفع وافتح' : 'Pay & Open'} · {pack.priceEgp} {labels.egp}
                             </span>
                           </button>
                         )
@@ -286,6 +287,32 @@ export function WorksheetPacksSection({
                             }`,
                             amountEgp: settings.whiteLabelPriceEgp,
                             allowCustomBranding: true,
+                            onUnlockedDownload:
+                              packSheets.length > 0
+                                ? (customBrand) => {
+                                    const firstSheet = [...packSheets].sort(
+                                      (a, b) => a.itemOrder - b.itemOrder
+                                    )[0];
+                                    if (!firstSheet) return;
+                                    downloadTextOrHtmlFile({
+                                      fileName: `Custom_${firstSheet.fileName || `${firstSheet.id}.html`}`,
+                                      title: lang === 'ar' ? firstSheet.titleAr : firstSheet.titleEn,
+                                      subtitle: `${labels.packNumberPrefix} ${pack.packNumber} · ${getLevelLabel(pack.levelId)}`,
+                                      bodyText: firstSheet.contentText,
+                                      fileDataUrl: firstSheet.fileDataUrl,
+                                      externalUrl: firstSheet.externalUrl,
+                                      brandHeader:
+                                        customBrand ||
+                                        (lang === 'ar'
+                                          ? settings.academyNameAr
+                                          : settings.academyNameEn),
+                                      logoDataUrl: customBrand ? undefined : settings.logoDataUrl,
+                                      analyticsSection: 'packs',
+                                      analyticsItemId: firstSheet.id,
+                                      analyticsLang: lang,
+                                    });
+                                  }
+                                : undefined,
                           })
                         }
                         className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-100 transition-colors whitespace-nowrap"
@@ -410,6 +437,21 @@ export function WorksheetPacksSection({
                                 lang === 'ar' ? packToBuy.titleAr : packToBuy.titleEn
                               }`,
                               amountEgp: packToBuy.priceEgp,
+                              onUnlockedDownload: () =>
+                                downloadTextOrHtmlFile({
+                                  fileName: sheet.fileName || `${sheet.id}.html`,
+                                  title: lang === 'ar' ? sheet.titleAr : sheet.titleEn,
+                                  subtitle: `${labels.packNumberPrefix} ${packToBuy.packNumber} · ${getLevelLabel(packToBuy.levelId)}`,
+                                  bodyText: sheet.contentText,
+                                  fileDataUrl: sheet.fileDataUrl,
+                                  externalUrl: sheet.externalUrl,
+                                  brandHeader:
+                                    lang === 'ar' ? settings.academyNameAr : settings.academyNameEn,
+                                  logoDataUrl: settings.logoDataUrl,
+                                  analyticsSection: 'packs',
+                                  analyticsItemId: sheet.id,
+                                  analyticsLang: lang,
+                                }),
                             });
                           }}
                           className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-sky-900 rounded-lg hover:bg-sky-800 transition-colors whitespace-nowrap shrink-0"
@@ -451,6 +493,7 @@ export function WorksheetPacksSection({
                         lang === 'ar' ? packToBuy.titleAr : packToBuy.titleEn
                       }`,
                       amountEgp: packToBuy.priceEgp,
+                      onUnlockedDownload: () => setActivePack(packToBuy),
                     });
                   }}
                   className="px-5 py-2.5 text-xs font-semibold text-white bg-sky-900 rounded-xl hover:bg-sky-800"

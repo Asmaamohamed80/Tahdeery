@@ -242,8 +242,8 @@ export function InteractiveQuizModal({
                 </p>
                 <p className="text-xs text-amber-800 mt-0.5">
                   {lang === 'ar'
-                    ? `اطلب الحزمة التفاعلية كاملة للطلاب والسبورة مقابل ${resource.priceEgp} ج.م عبر إنستاباي وواتساب.`
-                    : `Unlock the complete interactive pack for your classroom for ${resource.priceEgp} EGP via InstaPay & WhatsApp.`}
+                    ? `اطلب الحزمة التفاعلية كاملة للطلاب والسبورة مقابل ${resource.priceEgp} ج.م عبر فودافون كاش وواتساب.`
+                    : `Unlock the complete interactive pack for your classroom for ${resource.priceEgp} EGP via Vodafone Cash & WhatsApp.`}
                 </p>
               </div>
             </div>
