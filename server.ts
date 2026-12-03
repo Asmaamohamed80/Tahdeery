@@ -259,6 +259,107 @@ async function startServer() {
     res.json({ status: 'ok' });
   });
 
+  app.get('/api/download-drive', async (req, res) => {
+    const rawId = typeof req.query?.id === 'string' ? req.query.id.trim() : '';
+    const rawName = typeof req.query?.name === 'string' ? req.query.name.trim() : 'document.pdf';
+
+    if (!/^[a-zA-Z0-9_-]{10,80}$/.test(rawId)) {
+      return res.status(400).json({ error: 'Invalid Google Drive file id.' });
+    }
+
+    const cleanName = rawName.replace(/[\r\n"\\/:*?<>|]+/g, '_').slice(0, 140) || 'document.pdf';
+    const asciiFallback = cleanName.replace(/[^\x20-\x7E]/g, '_') || 'document.pdf';
+    const encodedFilename = encodeURIComponent(cleanName);
+
+    const isGoogleUrl = (urlStr: string) => {
+      try {
+        const u = new URL(urlStr);
+        return (
+          u.protocol === 'https:' &&
+          (u.hostname === 'drive.google.com' ||
+            u.hostname === 'docs.google.com' ||
+            u.hostname.endsWith('.googleusercontent.com') ||
+            u.hostname.endsWith('.google.com'))
+        );
+      } catch {
+        return false;
+      }
+    };
+
+    try {
+      let upstream = await fetch(
+        `https://drive.google.com/uc?export=download&id=${encodeURIComponent(rawId)}`,
+        {
+          method: 'GET',
+          redirect: 'follow',
+          signal: AbortSignal.timeout(15000),
+        }
+      );
+
+      if (!isGoogleUrl(upstream.url)) {
+        return res.redirect(302, `https://drive.google.com/file/d/${encodeURIComponent(rawId)}/view`);
+      }
+
+      let contentType = (upstream.headers.get('content-type') || '').toLowerCase();
+
+      if (contentType.includes('text/html')) {
+        const html = await upstream.text();
+        if (upstream.url.includes('accounts.google.com') || html.includes('ServiceLogin')) {
+          return res.redirect(302, `https://drive.google.com/file/d/${encodeURIComponent(rawId)}/view`);
+        }
+
+        const confirmMatch = html.match(/name="confirm"\s+value="([^"]+)"/i);
+        const uuidMatch = html.match(/name="uuid"\s+value="([^"]+)"/i);
+        const atMatch = html.match(/name="at"\s+value="([^"]+)"/i);
+        const legacyConfirm = html.match(/confirm=([0-9A-Za-z_-]+)/);
+
+        const params = new URLSearchParams();
+        params.set('id', rawId);
+        params.set('export', 'download');
+        params.set('confirm', confirmMatch?.[1] || legacyConfirm?.[1] || 't');
+        if (uuidMatch?.[1]) params.set('uuid', uuidMatch[1]);
+        if (atMatch?.[1]) params.set('at', atMatch[1]);
+
+        const confirmedUrl = `https://drive.usercontent.google.com/download?${params.toString()}`;
+        if (!confirmMatch && !uuidMatch && !legacyConfirm && !html.includes('download-form')) {
+          return res.redirect(302, `https://drive.google.com/file/d/${encodeURIComponent(rawId)}/view`);
+        }
+
+        upstream = await fetch(confirmedUrl, {
+          method: 'GET',
+          redirect: 'follow',
+          signal: AbortSignal.timeout(15000),
+        });
+        contentType = (upstream.headers.get('content-type') || '').toLowerCase();
+        if (!upstream.ok || contentType.includes('text/html') || !isGoogleUrl(upstream.url)) {
+          return res.redirect(302, confirmedUrl);
+        }
+      }
+
+      if (!upstream.ok) {
+        return res.redirect(302, `https://drive.google.com/file/d/${encodeURIComponent(rawId)}/view`);
+      }
+
+      const buffer = Buffer.from(await upstream.arrayBuffer());
+      const resolvedMime =
+        contentType && !contentType.includes('octet-stream') ? contentType : 'application/pdf';
+
+      res.setHeader('Content-Type', resolvedMime);
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodedFilename}`
+      );
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      return res.status(200).send(buffer);
+    } catch (err) {
+      console.error('Drive proxy error:', err);
+      return res.redirect(
+        302,
+        `https://drive.usercontent.google.com/download?id=${encodeURIComponent(rawId)}&export=download&confirm=t`
+      );
+    }
+  });
+
   app.post('/api/admin/export-zip', async (req, res) => {
     try {
       const authHeader = req.headers.authorization || '';

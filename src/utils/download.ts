@@ -2,18 +2,28 @@ import { PDFDocument } from 'pdf-lib';
 import { trackAnalyticsEvent } from './analyticsAndUnlock';
 import type { Lang } from '../types';
 
+export function extractGoogleDriveFileId(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed.startsWith('https://')) return null;
+
+  const filePathMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{10,80})/);
+  if (filePathMatch?.[1]) return filePathMatch[1];
+
+  const queryIdMatch = trimmed.match(
+    /drive\.google\.com\/(?:open|uc)\?(?:.*&)?id=([a-zA-Z0-9_-]{10,80})/
+  );
+  if (queryIdMatch?.[1]) return queryIdMatch[1];
+
+  return null;
+}
+
 export function normalizeExternalDownloadUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
   if (!trimmed.startsWith('https://')) return trimmed;
 
-  // Convert standard Google Drive share links (/file/d/<ID>/view or ?id=<ID>) into direct download links
-  const filePathMatch = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-  if (filePathMatch?.[1]) {
-    return `https://drive.google.com/uc?export=download&id=${filePathMatch[1]}`;
-  }
-  const queryIdMatch = trimmed.match(/drive\.google\.com\/(?:open|uc)\?(?:.*&)?id=([a-zA-Z0-9_-]+)/);
-  if (queryIdMatch?.[1]) {
-    return `https://drive.google.com/uc?export=download&id=${queryIdMatch[1]}`;
+  const driveId = extractGoogleDriveFileId(trimmed);
+  if (driveId) {
+    return `https://drive.google.com/uc?export=download&id=${driveId}`;
   }
   return trimmed;
 }
@@ -374,6 +384,14 @@ export async function downloadTextOrHtmlFile(options: {
   };
 
   if (externalUrl && externalUrl.trim().startsWith('https://')) {
+    const driveId = extractGoogleDriveFileId(externalUrl);
+    if (driveId) {
+      const targetName = ensurePdfFileName(fileName, title);
+      const proxyUrl = `/api/download-drive?id=${encodeURIComponent(driveId)}&name=${encodeURIComponent(targetName)}`;
+      triggerDownload(proxyUrl, targetName);
+      return;
+    }
+
     const link = document.createElement('a');
     link.href = normalizeExternalDownloadUrl(externalUrl);
     link.target = '_blank';

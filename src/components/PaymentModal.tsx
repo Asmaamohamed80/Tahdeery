@@ -465,13 +465,14 @@ export function PaymentModal({
               {dialVodafone.length >= 10 && intent.amountEgp > 0 && (
                 <a
                   href={`tel:*9*7*${dialVodafone}*${Math.round(intent.amountEgp)}%23`}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-bold bg-white border border-rose-300 text-rose-800 rounded-xl hover:bg-rose-100/60 transition-colors"
+                  className="w-full inline-flex flex-wrap items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold bg-white border border-rose-300 text-rose-800 rounded-xl hover:bg-rose-100/60 transition-colors text-center"
                 >
                   <Phone className="w-3.5 h-3.5 shrink-0" />
                   <span>
-                    {lang === 'ar'
-                      ? `تحويل سريع من الموبايل (*9*7*${dialVodafone}*${Math.round(intent.amountEgp)}#)`
-                      : `Quick Dial (*9*7*${dialVodafone}*${Math.round(intent.amountEgp)}#)`}
+                    {lang === 'ar' ? 'تحويل سريع من الموبايل' : 'Quick Dial'}
+                  </span>
+                  <span dir="ltr" className="font-mono font-bold">
+                    {`(*9*7*${dialVodafone}*${Math.round(intent.amountEgp)}#)`}
                   </span>
                 </a>
               )}
