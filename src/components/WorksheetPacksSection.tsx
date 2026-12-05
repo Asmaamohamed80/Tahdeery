@@ -307,6 +307,7 @@ export function WorksheetPacksSection({
                                           ? settings.academyNameAr
                                           : settings.academyNameEn),
                                       logoDataUrl: customBrand ? undefined : settings.logoDataUrl,
+                                      watermarkMode: customBrand ? 'none' : 'student',
                                       analyticsSection: 'packs',
                                       analyticsItemId: firstSheet.id,
                                       analyticsLang: lang,

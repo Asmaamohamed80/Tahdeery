@@ -1,0 +1,427 @@
+import type { IeltsTest } from '../types';
+
+export const GENERAL_IELTS_TESTS: Omit<IeltsTest, 'authorUid' | 'createdAt'>[] = [
+  {
+    id: 'ielts_gen_5',
+    testNumber: 5,
+    moduleType: 'general',
+    titleEn: 'General Training Test 5 · Workplace Policies & Civic Transit Passes',
+    titleAr: 'الاختبار العام الخامس (General Training) · بيئة العمل والنقل والمراسلات الرسمية',
+    levelBandHint: 'General Training · Work & Migration',
+    summaryEn:
+      'Authentic IELTS General Training simulation featuring workplace handbook notices, regional rail pass guides, 4-part Listening, Semi-Formal Request Letter Task 1, and Task 2 Essay.',
+    summaryAr:
+      'محاكاة حقيقية لاختبار IELTS General Training المخصص للهجرة والعمل: نصوص لوائح العمل وتذاكر النقل، استماع، كتابة خطاب رسمي Task 1 ومقال Task 2.',
+    isPaid: true,
+    priceEgp: 60,
+    readingSections: [
+      {
+        id: 't5_r1',
+        sectionNumber: 1,
+        title: 'Section 1 · Northshore Regional Rail Pass & Off-Peak Rules',
+        subtitle: 'Read the commuter guide and answer Questions 1–5.',
+        timeRecommendationMinutes: 15,
+        paragraphs: [
+          {
+            label: 'A',
+            text: 'The Northshore Flexi-10 Smartcard lets regular commuters load ten single journeys at a 22% discount compared to paper counter tickets. Flexi-10 journeys remain valid for sixty days from purchase; unused trips expire automatically after day sixty unless transferred in person at Central Station Customer Care before midnight on the final day.',
+          },
+          {
+            label: 'B',
+            text: 'Holders travelling during morning peak hours (07:00–09:15 on weekdays) must tap an additional £1.80 peak-supplement at yellow platform validators; however, journeys beginning after 09:15 or anywhere on Saturdays, Sundays, and public holidays incur zero extra charge. Folded bicycles under 85 cm carry free on all services, while full-sized bicycles are barred on morning peak expresses.',
+          },
+        ],
+        questions: [
+          {
+            id: 't5_r1_q1',
+            questionType: 'tfng',
+            prompt: 'Flexi-10 tickets remain usable indefinitely once loaded onto the Smartcard.',
+            options: ['TRUE', 'FALSE', 'NOT GIVEN'],
+            acceptedAnswers: ['FALSE'],
+            evidenceQuote: 'Flexi-10 journeys remain valid for sixty days from purchase; unused trips expire automatically after day sixty...',
+            explanationAr: 'الإجابة FALSE: الرحلات صالحة لمدة 60 يوماً فقط وتنتهي صلاحيتها تلقائياً بعدها ما لم تُحوّل شخصياً قبل المنتهى.',
+            explanationEn: 'Trips expire automatically after sixty days.',
+          },
+          {
+            id: 't5_r1_q2',
+            questionType: 'tfng',
+            prompt: 'A commuter boarding a train at 09:30 AM on Tuesday pays no extra peak-supplement fee.',
+            options: ['TRUE', 'FALSE', 'NOT GIVEN'],
+            acceptedAnswers: ['TRUE'],
+            evidenceQuote: 'journeys beginning after 09:15... incur zero extra charge.',
+            explanationAr: 'الإجابة TRUE: الساعة 9:30 صباحاً تقع بعد 9:15 وبالتالي بدون رسوم ذروة إضافية.',
+            explanationEn: '09:30 AM is after 09:15, so zero extra charge applies.',
+          },
+          {
+            id: 't5_r1_q3',
+            questionType: 'gap_fill',
+            prompt: 'Discounts on the Flexi-10 Smartcard equal _________ percent compared with counter tickets.',
+            wordLimitHint: 'ONE NUMBER ONLY',
+            acceptedAnswers: ['22', '22%'],
+            evidenceQuote: 'at a 22% discount compared to paper counter tickets.',
+            explanationAr: 'نسبة الخصم المذكورة في الفقرة A هي 22%.',
+            explanationEn: 'Section A states a 22% discount.',
+          },
+          {
+            id: 't5_r1_q4',
+            questionType: 'tfng',
+            prompt: 'Standard non-folding bicycles are allowed on express weekday trains at 8:00 AM.',
+            options: ['TRUE', 'FALSE', 'NOT GIVEN'],
+            acceptedAnswers: ['FALSE'],
+            evidenceQuote: 'full-sized bicycles are barred on morning peak expresses.',
+            explanationAr: 'الإجابة FALSE: الدراجات كاملة الحجم ممنوعة (barred) في قطارات الذروة الصباحية (7:00–9:15).',
+            explanationEn: 'Morning peak runs 07:00–09:15 when full-sized bikes are barred.',
+          },
+          {
+            id: 't5_r1_q5',
+            questionType: 'gap_fill',
+            prompt: 'Foldable bikes qualify for free carriage provided their folded length stays under _________ cm.',
+            wordLimitHint: 'ONE NUMBER ONLY',
+            acceptedAnswers: ['85'],
+            evidenceQuote: 'Folded bicycles under 85 cm carry free on all services...',
+            explanationAr: 'الحد الأقصى للدراجة القابلة للطي هو أقل من 85 سم.',
+            explanationEn: 'Section B specifies under 85 cm.',
+          },
+        ],
+      },
+      {
+        id: 't5_r2',
+        sectionNumber: 2,
+        title: 'Section 2 · Hybrid Workplace Reimbursement Policy',
+        subtitle: 'Read the HR policy extract and answer Questions 6–9.',
+        timeRecommendationMinutes: 20,
+        paragraphs: [
+          {
+            label: 'A',
+            text: 'Full-time staff approved for hybrid schedules (working two or more days weekly from home) may claim a one-off ergonomic home-desk allowance of £250 upon submitting itemised VAT receipts through the Finance Portal within ninety days of contract commencement. Gaming chairs and decorative lamps are ineligible; receipts must clearly list lumbar-support seating, external monitors, or laptop risers.',
+          },
+          {
+            label: 'B',
+            text: 'In addition, employees using personal smartphones for two-factor authentication receive £15 monthly automatically on payroll without uploading phone bills. Equipment purchased using company allowances remains company property and must be returned to IT Support if an employee leaves within twelve months.',
+          },
+        ],
+        questions: [
+          {
+            id: 't5_r2_q6',
+            questionType: 'gap_fill',
+            prompt: 'New hybrid staff must submit VAT desk receipts within _________ days of starting their contract.',
+            wordLimitHint: 'ONE NUMBER / WORD',
+            acceptedAnswers: ['ninety', '90'],
+            evidenceQuote: 'within ninety days of contract commencement.',
+            explanationAr: 'المهلة المحددة لتقديم الفواتير الضريبية هي 90 يوماً.',
+            explanationEn: 'Within ninety days of contract commencement.',
+          },
+          {
+            id: 't5_r2_q7',
+            questionType: 'tfng',
+            prompt: 'Staff must upload monthly phone bills to receive the £15 smartphone allowance.',
+            options: ['TRUE', 'FALSE', 'NOT GIVEN'],
+            acceptedAnswers: ['FALSE'],
+            evidenceQuote: 'receive £15 monthly automatically on payroll without uploading phone bills.',
+            explanationAr: 'الإجابة FALSE: يُصرف المبلغ تلقائياً بدون رفع فواتير الهاتف.',
+            explanationEn: 'Paid automatically without uploading phone bills.',
+          },
+          {
+            id: 't5_r2_q8',
+            questionType: 'mcq',
+            prompt: 'Which item CANNOT be reimbursed under the £250 ergonomic allowance?',
+            options: [
+              'A. An external computer screen',
+              'B. A decorative desk lamp',
+              'C. A laptop stand/riser',
+            ],
+            acceptedAnswers: ['B. A decorative desk lamp', 'B'],
+            evidenceQuote: 'Gaming chairs and decorative lamps are ineligible...',
+            explanationAr: 'المصابيح التزيينية وكراسي الألعاب مستبعدة صراحةً من التعويض.',
+            explanationEn: 'Decorative lamps are explicitly listed as ineligible.',
+          },
+        ],
+      },
+    ],
+    listeningParts: [
+      {
+        id: 't5_l1',
+        partNumber: 1,
+        title: 'Part 1 · Community Workshop Registration',
+        contextNote: 'Listen to a caller asking about Saturday carpentry workshops.',
+        dialogue: [
+          { speaker: 'Clerk', text: 'Oakhouse Makerspace, good afternoon.' },
+          { speaker: 'Caller', text: 'Hi, I want to join the beginner woodworking evening class on Tuesdays.' },
+          { speaker: 'Clerk', text: 'We actually shifted the beginner group to Thursday evenings at 6:30 PM because Tuesdays are now reserved for lathe-turning.' },
+          { speaker: 'Caller', text: 'Thursday works too! What should I wear?' },
+          { speaker: 'Clerk', text: 'Closed-toe boots are essential—no trainers—and we lend out safety goggles free, though you need your own dust mask.' },
+        ],
+        questions: [
+          {
+            id: 't5_l1_q1',
+            questionType: 'gap_fill',
+            prompt: 'Day of the beginner woodworking class now: _________ evenings',
+            wordLimitHint: 'ONE WORD ONLY',
+            acceptedAnswers: ['Thursday'],
+            evidenceQuote: 'shifted the beginner group to Thursday evenings at 6:30 PM...',
+            explanationAr: 'الموعد نُقل من الثلاثاء إلى الخميس مساءً.',
+            explanationEn: 'Shifted to Thursday evenings.',
+          },
+          {
+            id: 't5_l1_q2',
+            questionType: 'gap_fill',
+            prompt: 'Safety item students must bring personally: _________ mask',
+            wordLimitHint: 'ONE WORD ONLY',
+            acceptedAnswers: ['dust'],
+            evidenceQuote: 'you need your own dust mask.',
+            explanationAr: 'الورشة توفر النظارات مجاناً، لكن على المتدرب إحضار كمامة الغبار (dust mask).',
+            explanationEn: 'Goggles are lent free; participants bring their own dust mask.',
+          },
+        ],
+      },
+    ],
+    writingTasks: [
+      {
+        taskNumber: 1,
+        title: 'General Training Letter · Extending Public Library Evening Hours',
+        prompt:
+          'Write a letter to your local city council requesting that the municipal library stay open later on weekday evenings. In your letter:\n• explain why current closing hours are inconvenient\n• describe who would benefit from extended evening hours\n• suggest practical ways the library could keep staffing costs low.',
+        minWords: 150,
+        recommendedMinutes: 20,
+        modelOutlinePoints: [
+          'Salutation: Dear Sir or Madam / Dear Council Library Committee,',
+          'Paragraph 1: State purpose clearly + explain 5:00 PM closure excludes office workers and high-school examinees.',
+          'Paragraph 2: Detail beneficiaries (exam students needing quiet space, remote freelancers).',
+          'Paragraph 3: Practical cost-saving idea (self-checkout kiosks + university student volunteers from 6–9 PM).',
+          'Sign-off: Yours faithfully, [Full Name]',
+        ],
+        usefulPhrases: [
+          'I am writing to respectfully propose...',
+          'By keeping the reading wing accessible until 9:00 PM...',
+          'To minimise additional payroll expenditure...',
+          'I look forward to your favourable consideration.',
+        ],
+      },
+      {
+        taskNumber: 2,
+        title: 'General Training Essay · Four-Day Workweek Trial',
+        prompt:
+          'Some companies are experimenting with a four-day working week where employees work the same total hours across fewer days. What are the advantages and disadvantages of this arrangement?',
+        minWords: 250,
+        recommendedMinutes: 40,
+        modelOutlinePoints: [
+          'Advantages: Reduced weekly commuting stress, longer uninterrupted personal rest, potential office energy savings.',
+          'Disadvantages: Longer 10-hour daily shifts causing late-day fatigue; customer-service gaps on the fifth day.',
+        ],
+        usefulPhrases: [
+          'compressed work schedule',
+          'mitigates commuter burnout',
+          'must be weighed against late-shift fatigue',
+        ],
+      },
+    ],
+    speakingParts: [
+      {
+        partNumber: 1,
+        title: 'Part 1 · Work, Commuting & Libraries',
+        topic: 'Daily Travel & Public Spaces',
+        speakSeconds: 90,
+        questions: [
+          'How do you usually travel to work or university during weekdays?',
+          'Did you use public libraries often when you were a child?',
+        ],
+        band8TipAr: 'اربط بين السبب والنتيجة عند وصف وسيلة المواصلات.',
+      },
+      {
+        partNumber: 2,
+        title: 'Part 2 · Cue Card',
+        topic: 'A helpful policy or change at your workplace or school',
+        prepSeconds: 60,
+        speakSeconds: 120,
+        questions: ['Describe a positive change introduced at a place where you worked or studied.'],
+        cueCardBullets: [
+          'What the change was',
+          'How colleagues or students reacted initially',
+          'What difference it made day to day',
+          'And explain why you wish it had happened sooner',
+        ],
+        band8TipAr: 'استخدم جملاً شرطية ثالثة إذا كانت القصة في الماضي (If they had introduced it earlier, everyone would have...).',
+      },
+      {
+        partNumber: 3,
+        title: 'Part 3 · Workplace Flexibility',
+        topic: 'Modern Career Trends',
+        speakSeconds: 120,
+        questions: [
+          'Why do employees value schedule flexibility almost as highly as salary increases today?',
+          'Could every profession adopt a four-day workweek?',
+        ],
+        band8TipAr: 'فرّق بين الوظائف المكتبية وقطاع الطوارئ والخدمات.',
+      },
+    ],
+  },
+  {
+    id: 'ielts_gen_6',
+    testNumber: 6,
+    moduleType: 'general',
+    titleEn: 'General Training Test 6 · Tenancy Charter & Zero-Waste Hubs',
+    titleAr: 'الاختبار العام السادس (General Training) · حقوق السكن والمبادرات المجتمعية',
+    levelBandHint: 'General Training · Band 6.0 – 8.5',
+    summaryEn:
+      'Practice real-world tenancy contracts, municipal zero-waste stations, audio Listening, Complaint/Request Letter Task 1, and community living essay.',
+    summaryAr:
+      'تدريب متكامل على عقود الإيجار ونصوص المبادرات البلدية، استماع، كتابة خطاب شكوى رسمي ومقال، ومحادثة تفاعلية.',
+    isPaid: true,
+    priceEgp: 60,
+    readingSections: [
+      {
+        id: 't6_r1',
+        sectionNumber: 1,
+        title: 'Section 1 · Apartment Maintenance & Notice Guidelines',
+        subtitle: 'Answer Questions 1–4.',
+        timeRecommendationMinutes: 15,
+        paragraphs: [
+          {
+            label: 'A',
+            text: 'Tenants wishing to hang heavy framed shelving on plaster walls must email a brief sketch to Building Management for written sign-off prior to drilling. Small picture-hook pins require no permission, provided holes are filled smoothly with white putty before move-out inspection.',
+          },
+          {
+            label: 'B',
+            text: 'Urgent plumbing leaks outside office hours (Monday–Friday, 08:30–17:00) should be phoned directly to the 24-hour Emergency Dispatch Line rather than emailed, so an on-call technician reaches the flat within ninety minutes.',
+          },
+        ],
+        questions: [
+          {
+            id: 't6_r1_q1',
+            questionType: 'tfng',
+            prompt: 'Tenants must obtain written approval before hammering small lightweight picture pins.',
+            options: ['TRUE', 'FALSE', 'NOT GIVEN'],
+            acceptedAnswers: ['FALSE'],
+            evidenceQuote: 'Small picture-hook pins require no permission, provided holes are filled smoothly...',
+            explanationAr: 'الإجابة FALSE: المسامير الصغيرة لا تحتاج إذناً مسبقاً (فقط تسويتها بالمعجون عند المغادرة).',
+            explanationEn: 'Small picture-hook pins require no permission.',
+          },
+          {
+            id: 't6_r1_q2',
+            questionType: 'gap_fill',
+            prompt: 'When reporting an evening water leak, tenants should call the _________ Dispatch Line instead of sending email.',
+            wordLimitHint: 'NO MORE THAN TWO WORDS',
+            acceptedAnswers: ['24-hour Emergency', 'Emergency'],
+            evidenceQuote: 'phoned directly to the 24-hour Emergency Dispatch Line rather than emailed...',
+            explanationAr: 'في الحالات الطارئة ليلاً يُتصل بخط الطوارئ (Emergency).',
+            explanationEn: 'Section B specifies calling the 24-hour Emergency Dispatch Line.',
+          },
+        ],
+      },
+      {
+        id: 't6_r2',
+        sectionNumber: 2,
+        title: 'Section 2 · Neighbourhood Tool-Repair & Zero-Waste Hubs',
+        subtitle: 'Answer Questions 3–5.',
+        timeRecommendationMinutes: 20,
+        paragraphs: [
+          {
+            label: 'A',
+            text: 'Across twelve districts, volunteer repair cafés open on the first Saturday of every month, pairing retired electricians and seamstresses with neighbours carrying broken toasters, torn winter coats, or wobbly chair legs. Roughly sixty-eight percent of household items inspected at the benches are repaired on the spot, sparing tonnes of mixed plastics and copper wire from municipal landfills.',
+          },
+        ],
+        questions: [
+          {
+            id: 't6_r2_q3',
+            questionType: 'gap_fill',
+            prompt: 'About _________ percent of faulty household items brought to repair cafés are fixed immediately.',
+            wordLimitHint: 'ONE NUMBER / WORD',
+            acceptedAnswers: ['68', 'sixty-eight', '68%'],
+            evidenceQuote: 'Roughly sixty-eight percent of household items inspected at the benches are repaired on the spot...',
+            explanationAr: 'النسبة الناجحة المذكورة في النص هي 68%.',
+            explanationEn: 'Roughly sixty-eight percent are repaired on the spot.',
+          },
+        ],
+      },
+    ],
+    listeningParts: [
+      {
+        id: 't6_l1',
+        partNumber: 1,
+        title: 'Part 1 · Appliance Repair Appointment',
+        contextNote: 'Listen to a tenant scheduling a washing-machine technician visit.',
+        dialogue: [
+          { speaker: 'Dispatch', text: 'Metro Maintenance. Flat 14B, correct? Our plumber can reach you between 1:00 and 3:00 PM on Friday. Oh, keep your intercom buzzer on—no parking permit is needed because he drives a compact electric van.' },
+        ],
+        questions: [
+          {
+            id: 't6_l1_q1',
+            questionType: 'tfng',
+            prompt: 'The tenant must arrange a visitor parking permit for the technician’s van.',
+            options: ['TRUE', 'FALSE', 'NOT GIVEN'],
+            acceptedAnswers: ['FALSE'],
+            evidenceQuote: 'no parking permit is needed because he drives a compact electric van.',
+            explanationAr: 'الموظف أكد صراحةً عدم الحاجة لتصريح ركن (no parking permit is needed).',
+            explanationEn: 'Explicitly stated that no parking permit is needed.',
+          },
+        ],
+      },
+    ],
+    writingTasks: [
+      {
+        taskNumber: 1,
+        title: 'General Training Letter · Noise Complaint to Building Manager',
+        prompt:
+          'You recently rented an apartment, but recurring late-night renovation noise from the neighbouring unit has made it difficult to rest. Write a polite formal letter to your building manager explaining the issue, its impact, and what action you request.',
+        minWords: 150,
+        recommendedMinutes: 20,
+        modelOutlinePoints: [
+          'State flat number + dates/times of late noise cleanly.',
+          'Explain disruption to sleep and work calls.',
+          'Request enforcement of quiet hours (after 9 PM) cleanly.',
+        ],
+        usefulPhrases: ['I am writing to bring an ongoing issue to your attention...', 'despite several polite reminders', 'enforce the building’s quiet-hours policy'],
+      },
+      {
+        taskNumber: 2,
+        title: 'General Training Essay · Repairing Old Goods vs. Buying New',
+        prompt:
+          'In many countries, consumers throw away broken appliances and clothes rather than repairing them. Why does this happen, and what measures can encourage people to repair items instead?',
+        minWords: 250,
+        recommendedMinutes: 40,
+        modelOutlinePoints: [
+          'Causes: Glued electronics hard to open, replacement parts pricier than cheap new imports.',
+          'Solutions: Right-to-repair laws requiring modular screws + neighbourhood repair workshops.',
+        ],
+        usefulPhrases: ['planned obsolescence', 'right-to-repair legislation', 'foster a culture of stewardship'],
+      },
+    ],
+    speakingParts: [
+      {
+        partNumber: 1,
+        title: 'Part 1 · Fixing Things & Home Life',
+        topic: 'Practical Skills',
+        speakSeconds: 90,
+        questions: [
+          'Are you good at fixing small broken items around the house?',
+          'What makes a neighbourhood feel friendly and welcoming?',
+        ],
+        band8TipAr: 'أعطِ مثالاً حقيقياً لموقف أصلحت فيه شيئاً بنفسك أو طلبت مساعدة.',
+      },
+      {
+        partNumber: 2,
+        title: 'Part 2 · Cue Card',
+        topic: 'A time you repaired, restored, or reused something instead of throwing it away',
+        prepSeconds: 60,
+        speakSeconds: 120,
+        questions: ['Describe an item you fixed or gave a second life to.'],
+        cueCardBullets: [
+          'What the item was and how it broke',
+          'How you fixed or repurposed it',
+          'How you felt once it worked again',
+        ],
+        band8TipAr: 'استخدم أفعال حركة دقيقة (repaired, stitched, tightened, gave it a new lease of life).',
+      },
+      {
+        partNumber: 3,
+        title: 'Part 3 · Consumer Culture',
+        topic: 'Sustainability & Throwaway Culture',
+        speakSeconds: 120,
+        questions: [
+          'Should electronics companies be required to supply spare batteries for at least seven years?',
+        ],
+        band8TipAr: 'ناقش مصلحة المستهلك والبيئة مقابل تكلفة التصنيع.',
+      },
+    ],
+  },
+];

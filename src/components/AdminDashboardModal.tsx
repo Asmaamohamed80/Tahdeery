@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Eye,
   FileText,
+  Headphones,
   ImagePlus,
   KeyRound,
   Link2,
@@ -40,12 +41,17 @@ import {
   type CourseTrack,
   type GermanConversationBooklet,
   type GradeResource,
+  type IeltsModuleType,
+  type IeltsTest,
   type Lang,
+  type LanguageTrack,
+  type LiteratureWork,
   type NewsItem,
   type OfficialPaper,
   type OrderRecord,
   type QuestionBankItem,
   type ResourceCategory,
+  type SimpleQuizQuestion,
   type StoryItem,
   type TeacherSubscription,
   type WorksheetLevel,
@@ -65,6 +71,8 @@ import {
   splitPdfIntoBase64Chunks,
   type PdfChunkPayload,
 } from '../utils/questionBankImporter';
+import { parseSimpleQuizJson } from '../utils/audioAndQuizHelper';
+import { NovelQuizBankImporter } from './NovelQuizBankImporter';
 import { generateRandomActivationCode, getRemainingDays } from '../utils/analyticsAndUnlock';
 import { t } from '../i18n';
 
@@ -74,7 +82,9 @@ export type AdminTab =
   | 'quizbank'
   | 'courses'
   | 'stories'
+  | 'literature'
   | 'german'
+  | 'ielts'
   | 'papers'
   | 'news'
   | 'codes'
@@ -102,7 +112,9 @@ interface AdminDashboardModalProps {
   hasCloudCourses: boolean;
   hasCloudQuestionBank: boolean;
   stories: StoryItem[];
+  literatureWorks: LiteratureWork[];
   germanBooklets: GermanConversationBooklet[];
+  ieltsTests: IeltsTest[];
   papers: OfficialPaper[];
   news: NewsItem[];
   orders: OrderRecord[];
@@ -137,7 +149,9 @@ export function AdminDashboardModal({
   hasCloudCourses,
   hasCloudQuestionBank,
   stories,
+  literatureWorks,
   germanBooklets,
+  ieltsTests,
   papers,
   news,
   orders,
@@ -195,6 +209,7 @@ export function AdminDashboardModal({
   const [stFileName, setStFileName] = useState('');
   const [stFileDataUrl, setStFileDataUrl] = useState('');
   const [stExternalUrl, setStExternalUrl] = useState('');
+  const [stQuizQuestions, setStQuizQuestions] = useState<SimpleQuizQuestion[]>([]);
   const [stGeneratingExcerpt, setStGeneratingExcerpt] = useState(false);
 
   // Official paper & book form state
@@ -214,26 +229,52 @@ export function AdminDashboardModal({
   const [opFileDataUrl, setOpFileDataUrl] = useState('');
   const [opExternalUrl, setOpExternalUrl] = useState('');
 
-  // German Conversation Booklet form state
+  // Multilingual Conversation Booklet + MP3 + Quiz state
   const [editingGermanId, setEditingGermanId] = useState<string | null>(null);
   const [editingGermanAuthorUid, setEditingGermanAuthorUid] = useState<string>('');
+  const [geLanguage, setGeLanguage] = useState<LanguageTrack>('it');
   const [geTitleAr, setGeTitleAr] = useState('');
   const [geTitleEn, setGeTitleEn] = useState('');
-  const [geLevel, setGeLevel] = useState('A1 · مبتدئ');
-  const [geTopicAr, setGeTopicAr] = useState('التعارف والحياة اليومية');
+  const [geLevel, setGeLevel] = useState('Level 1 · المستوى الأول (20 محادثة)');
+  const [geTopicAr, setGeTopicAr] = useState('المواقف اليومية');
   const [geTopicEn, setGeTopicEn] = useState('Daily Conversation');
   const [geDescAr, setGeDescAr] = useState('');
   const [geDescEn, setGeDescEn] = useState('');
   const [geSample, setGeSample] = useState(
-    'Guten Tag! Wie geht es Ihnen? | جوتن تاج! في جيت إس إينن؟ | أهلاً! كيف حال حضرتك؟\nDanke, mir geht es gut. | دانكه، مير جيت إس جوت | شكراً، أنا بخير.'
+    'Ciao! Come stai? | تشاو! كومه ستاي؟ | أهلاً! كيف حالك؟\nSto molto bene, grazie. | ستو مولتو بينه، جراتسييه | أنا بخير جداً، شكراً.'
   );
   const [geContent, setGeContent] = useState('');
   const [geCoverUrl, setGeCoverUrl] = useState('');
   const [gePaid, setGePaid] = useState(true);
-  const [gePrice, setGePrice] = useState(70);
+  const [gePrice, setGePrice] = useState(75);
   const [geFileName, setGeFileName] = useState('');
   const [geFileDataUrl, setGeFileDataUrl] = useState('');
   const [geExternalUrl, setGeExternalUrl] = useState('');
+  const [geAudioFileName, setGeAudioFileName] = useState('');
+  const [geAudioDataUrl, setGeAudioDataUrl] = useState('');
+  const [geAudioExternalUrl, setGeAudioExternalUrl] = useState('');
+  const [geQuizQuestions, setGeQuizQuestions] = useState<SimpleQuizQuestion[]>([]);
+
+  // English Literature & Shakespeare Drama state
+  const [editingLitId, setEditingLitId] = useState<string | null>(null);
+  const [editingLitAuthorUid, setEditingLitAuthorUid] = useState<string>('');
+  const [litTitleAr, setLitTitleAr] = useState('');
+  const [litTitleEn, setLitTitleEn] = useState('');
+  const [litAuthor, setLitAuthor] = useState('William Shakespeare');
+  const [litGenre, setLitGenre] = useState<'drama' | 'novel' | 'poetry'>('drama');
+  const [litLevel, setLitLevel] = useState('B1–B2 · لغة مبسطة للطلاب');
+  const [litArabicIntro, setLitArabicIntro] = useState('');
+  const [litGlossary, setLitGlossary] = useState('');
+  const [litExcerpt, setLitExcerpt] = useState('');
+  const [litContent, setLitContent] = useState('');
+  const [litCoverUrl, setLitCoverUrl] = useState(STORY_COVER_1);
+  const [litPaid, setLitPaid] = useState(true);
+  const [litPrice, setLitPrice] = useState(45);
+  const [litFileName, setLitFileName] = useState('');
+  const [litFileDataUrl, setLitFileDataUrl] = useState('');
+  const [litExternalUrl, setLitExternalUrl] = useState('');
+  const [litQuizQuestions, setLitQuizQuestions] = useState<SimpleQuizQuestion[]>([]);
+  const [litGeneratingPreview, setLitGeneratingPreview] = useState(false);
 
   // News form state
   const [nwTitleEn, setNwTitleEn] = useState('');
@@ -282,6 +323,26 @@ export function AdminDashboardModal({
   const [termPromoSubtitleEn, setTermPromoSubtitleEn] = useState(
     settings.termPromoSubtitleEn ||
       'One term payment unlocks unlimited live student quizzes and auto-locks automatically when the term ends.'
+  );
+  const [ieltsMockPrice, setIeltsMockPrice] = useState(settings.ieltsMockPriceEgp ?? 60);
+  const [ieltsMonthlyPrice, setIeltsMonthlyPrice] = useState(settings.ieltsMonthlyPriceEgp ?? 175);
+  const [ieltsQuarterlyPrice, setIeltsQuarterlyPrice] = useState(
+    settings.ieltsQuarterlyPriceEgp ?? 320
+  );
+  const [literatureBundleEnabled, setLiteratureBundleEnabled] = useState(
+    settings.literatureBundleEnabled !== false
+  );
+  const [literatureBundlePrice, setLiteratureBundlePrice] = useState(
+    settings.literatureBundlePriceEgp ?? 160
+  );
+
+  // IELTS AI Test Generator state
+  const [ieltsGenModule, setIeltsGenModule] = useState<IeltsModuleType>('academic');
+  const [ieltsGenTheme, setIeltsGenTheme] = useState('');
+  const [ieltsGenPrice, setIeltsGenPrice] = useState(settings.ieltsMockPriceEgp ?? 60);
+  const [ieltsGenerating, setIeltsGenerating] = useState(false);
+  const [ieltsDraft, setIeltsDraft] = useState<Omit<IeltsTest, 'authorUid' | 'createdAt'> | null>(
+    null
   );
 
   // Affiliate Course form state
@@ -401,6 +462,11 @@ export function AdminDashboardModal({
       settings.termPromoSubtitleEn ||
         'One term payment unlocks unlimited live student quizzes and auto-locks automatically when the term ends.'
     );
+    setIeltsMockPrice(settings.ieltsMockPriceEgp ?? 60);
+    setIeltsMonthlyPrice(settings.ieltsMonthlyPriceEgp ?? 175);
+    setIeltsQuarterlyPrice(settings.ieltsQuarterlyPriceEgp ?? 320);
+    setLiteratureBundleEnabled(settings.literatureBundleEnabled !== false);
+    setLiteratureBundlePrice(settings.literatureBundlePriceEgp ?? 160);
     setSubDurationDays(settings.termPromoDurationDays ?? 120);
   }, [settings]);
 
@@ -948,6 +1014,7 @@ export function AdminDashboardModal({
     setStFileName('');
     setStFileDataUrl('');
     setStExternalUrl('');
+    setStQuizQuestions([]);
   };
 
   const handleStartEditStory = (story: StoryItem) => {
@@ -965,6 +1032,7 @@ export function AdminDashboardModal({
     setStFileName(story.fileName || '');
     setStFileDataUrl(story.fileDataUrl || '');
     setStExternalUrl(story.externalUrl || '');
+    setStQuizQuestions(parseSimpleQuizJson(story.quizJson));
     setFeedback('');
   };
 
@@ -1124,6 +1192,8 @@ export function AdminDashboardModal({
     const finalIsPaid = stPaid && numericPrice > 0;
     const finalPrice = finalIsPaid ? numericPrice : 0;
     const cleanCover = (stCover.trim() || STORY_COVER_1).slice(0, 120000);
+    const quizSerialized =
+      stQuizQuestions.length > 0 ? JSON.stringify(stQuizQuestions).slice(0, 35000) : '';
 
     setBusy(true);
     try {
@@ -1142,6 +1212,7 @@ export function AdminDashboardModal({
             ...(stFileName ? { fileName: stFileName.slice(0, 180) } : {}),
             ...(stFileDataUrl ? { fileDataUrl: stFileDataUrl.slice(0, 920000) } : {}),
             ...(validExternal ? { externalUrl: validExternal } : {}),
+            ...(quizSerialized ? { quizJson: quizSerialized } : {}),
             authorUid: user.uid,
             createdAt: serverTimestamp(),
           });
@@ -1159,13 +1230,14 @@ export function AdminDashboardModal({
             fileName: stFileName ? stFileName.slice(0, 180) : deleteField(),
             fileDataUrl: stFileDataUrl ? stFileDataUrl.slice(0, 920000) : deleteField(),
             externalUrl: validExternal ? validExternal : deleteField(),
+            quizJson: quizSerialized ? quizSerialized : deleteField(),
           });
         }
         resetStoryForm();
         setFeedback(
           lang === 'ar'
-            ? 'تم تحديث القصة والغلاف والسعر بنجاح!'
-            : 'Story cover, price, and details updated!'
+            ? 'تم تحديث القصة والامتحان والغلاف والسعر بنجاح!'
+            : 'Story, quiz, cover, and price updated!'
         );
       } else {
         await addDoc(collection(db, 'stories'), {
@@ -1181,6 +1253,7 @@ export function AdminDashboardModal({
           ...(stFileName ? { fileName: stFileName.slice(0, 180) } : {}),
           ...(stFileDataUrl ? { fileDataUrl: stFileDataUrl.slice(0, 920000) } : {}),
           ...(validExternal ? { externalUrl: validExternal } : {}),
+          ...(quizSerialized ? { quizJson: quizSerialized } : {}),
           authorUid: user.uid,
           createdAt: serverTimestamp(),
         });
@@ -1324,28 +1397,34 @@ export function AdminDashboardModal({
   const resetGermanForm = () => {
     setEditingGermanId(null);
     setEditingGermanAuthorUid('');
+    setGeLanguage('it');
     setGeTitleAr('');
     setGeTitleEn('');
-    setGeLevel('A1 · مبتدئ');
-    setGeTopicAr('التعارف والحياة اليومية');
+    setGeLevel('Level 1 · المستوى الأول (20 محادثة)');
+    setGeTopicAr('المواقف اليومية');
     setGeTopicEn('Daily Conversation');
     setGeDescAr('');
     setGeDescEn('');
     setGeSample(
-      'Guten Tag! Wie geht es Ihnen? | جوتن تاج! في جيت إس إينن؟ | أهلاً! كيف حال حضرتك؟\nDanke, mir geht es gut. | دانكه، مير جيت إس جوت | شكراً، أنا بخير.'
+      'Ciao! Come stai? | تشاو! كومه ستاي؟ | أهلاً! كيف حالك؟\nSto molto bene, grazie. | ستو مولتو بينه، جراتسييه | أنا بخير جداً، شكراً.'
     );
     setGeContent('');
     setGeCoverUrl('');
     setGePaid(true);
-    setGePrice(70);
+    setGePrice(75);
     setGeFileName('');
     setGeFileDataUrl('');
     setGeExternalUrl('');
+    setGeAudioFileName('');
+    setGeAudioDataUrl('');
+    setGeAudioExternalUrl('');
+    setGeQuizQuestions([]);
   };
 
   const handleStartEditGerman = (booklet: GermanConversationBooklet) => {
     setEditingGermanId(booklet.id);
     setEditingGermanAuthorUid(booklet.authorUid || '');
+    setGeLanguage(booklet.language || 'de');
     setGeTitleAr(booklet.titleAr || '');
     setGeTitleEn(booklet.titleEn || '');
     setGeLevel(booklet.levelLabel || 'A1 · مبتدئ');
@@ -1361,6 +1440,10 @@ export function AdminDashboardModal({
     setGeFileName(booklet.fileName || '');
     setGeFileDataUrl(booklet.fileDataUrl || '');
     setGeExternalUrl(booklet.externalUrl || '');
+    setGeAudioFileName(booklet.audioFileName || '');
+    setGeAudioDataUrl(booklet.audioDataUrl || '');
+    setGeAudioExternalUrl(booklet.audioExternalUrl || '');
+    setGeQuizQuestions(parseSimpleQuizJson(booklet.quizJson));
     setFeedback('');
   };
 
@@ -1369,23 +1452,29 @@ export function AdminDashboardModal({
     if (!user) return;
     const validExternal = validateHttpsExternalUrl(geExternalUrl);
     if (validExternal === null) return;
+    const validAudioExternal = validateHttpsExternalUrl(geAudioExternalUrl);
+    if (validAudioExternal === null) return;
+
     const numericPrice = Math.min(100000, Math.max(0, Math.round(Number(gePrice) || 0)));
     const finalIsPaid = gePaid && numericPrice > 0;
     const finalPrice = finalIsPaid ? numericPrice : 0;
     const cleanCover = geCoverUrl.trim().slice(0, 120000);
+    const quizSerialized =
+      geQuizQuestions.length > 0 ? JSON.stringify(geQuizQuestions).slice(0, 35000) : '';
 
     setBusy(true);
     try {
       const basePayload = {
+        language: geLanguage,
         titleEn: (geTitleEn || geTitleAr).slice(0, 160),
         titleAr: (geTitleAr || geTitleEn).slice(0, 160),
-        levelLabel: (geLevel.trim() || 'A1 · مبتدئ').slice(0, 60),
-        topicEn: (geTopicEn.trim() || 'German Conversations').slice(0, 80),
-        topicAr: (geTopicAr.trim() || 'محادثات ألماني').slice(0, 80),
-        descriptionEn: (geDescEn || geDescAr || 'German conversation booklet translated into Arabic.').slice(0, 1000),
-        descriptionAr: (geDescAr || geDescEn || 'مذكرة محادثات ألمانية مترجمة للعربية.').slice(0, 1000),
-        sampleDialogue: (geSample || 'Guten Tag! | جوتن تاج | أهلاً!').slice(0, 4000),
-        contentText: (geContent || geSample || geDescAr || geTitleAr).slice(0, 25000),
+        levelLabel: (geLevel.trim() || 'Level 1').slice(0, 60),
+        topicEn: (geTopicEn.trim() || 'Conversations').slice(0, 80),
+        topicAr: (geTopicAr.trim() || 'محادثات').slice(0, 80),
+        descriptionEn: (geDescEn || geDescAr || 'Conversation booklet with Arabic translation.').slice(0, 1000),
+        descriptionAr: (geDescAr || geDescEn || 'مذكرة محادثات مترجمة للعربية.').slice(0, 1000),
+        sampleDialogue: (geSample || 'Ciao! | تشاو | أهلاً!').slice(0, 6000),
+        contentText: (geContent || geSample || geDescAr || geTitleAr).slice(0, 40000),
         isPaid: finalIsPaid,
         priceEgp: finalPrice,
       };
@@ -1398,6 +1487,10 @@ export function AdminDashboardModal({
             ...(geFileName ? { fileName: geFileName.slice(0, 180) } : {}),
             ...(geFileDataUrl ? { fileDataUrl: geFileDataUrl.slice(0, 920000) } : {}),
             ...(validExternal ? { externalUrl: validExternal } : {}),
+            ...(geAudioFileName ? { audioFileName: geAudioFileName.slice(0, 180) } : {}),
+            ...(geAudioDataUrl ? { audioDataUrl: geAudioDataUrl.slice(0, 920000) } : {}),
+            ...(validAudioExternal ? { audioExternalUrl: validAudioExternal } : {}),
+            ...(quizSerialized ? { quizJson: quizSerialized } : {}),
             authorUid: user.uid,
             createdAt: serverTimestamp(),
           });
@@ -1408,13 +1501,17 @@ export function AdminDashboardModal({
             fileName: geFileName ? geFileName.slice(0, 180) : deleteField(),
             fileDataUrl: geFileDataUrl ? geFileDataUrl.slice(0, 920000) : deleteField(),
             externalUrl: validExternal ? validExternal : deleteField(),
+            audioFileName: geAudioFileName ? geAudioFileName.slice(0, 180) : deleteField(),
+            audioDataUrl: geAudioDataUrl ? geAudioDataUrl.slice(0, 920000) : deleteField(),
+            audioExternalUrl: validAudioExternal ? validAudioExternal : deleteField(),
+            quizJson: quizSerialized ? quizSerialized : deleteField(),
           });
         }
         resetGermanForm();
         setFeedback(
           lang === 'ar'
-            ? 'تم تحديث مذكرة المحادثات الألمانية بنجاح!'
-            : 'German conversation booklet updated!'
+            ? 'تم حفظ وتحديث المحادثات وملف الصوت MP3 بنجاح!'
+            : 'Conversations & MP3 booklet updated!'
         );
       } else {
         await addDoc(collection(db, 'german_booklets'), {
@@ -1423,14 +1520,18 @@ export function AdminDashboardModal({
           ...(geFileName ? { fileName: geFileName.slice(0, 180) } : {}),
           ...(geFileDataUrl ? { fileDataUrl: geFileDataUrl.slice(0, 920000) } : {}),
           ...(validExternal ? { externalUrl: validExternal } : {}),
+          ...(geAudioFileName ? { audioFileName: geAudioFileName.slice(0, 180) } : {}),
+          ...(geAudioDataUrl ? { audioDataUrl: geAudioDataUrl.slice(0, 920000) } : {}),
+          ...(validAudioExternal ? { audioExternalUrl: validAudioExternal } : {}),
+          ...(quizSerialized ? { quizJson: quizSerialized } : {}),
           authorUid: user.uid,
           createdAt: serverTimestamp(),
         });
         resetGermanForm();
         setFeedback(
           lang === 'ar'
-            ? 'تمت إضافة ونشر مذكرة المحادثات الألمانية بنجاح!'
-            : 'German conversation booklet published!'
+            ? 'تم نشر المحادثات وملف الصوت MP3 والكويز بنجاح!'
+            : 'Multilingual booklet with MP3 & Quiz published!'
         );
       }
     } catch (err) {
@@ -1438,6 +1539,257 @@ export function AdminDashboardModal({
         err,
         editingGermanId ? OperationType.UPDATE : OperationType.CREATE,
         editingGermanId ? `german_booklets/${editingGermanId}` : 'german_booklets'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resetLiteratureForm = () => {
+    setEditingLitId(null);
+    setEditingLitAuthorUid('');
+    setLitTitleAr('');
+    setLitTitleEn('');
+    setLitAuthor('William Shakespeare');
+    setLitGenre('drama');
+    setLitLevel('B1–B2 · لغة مبسطة للطلاب');
+    setLitArabicIntro('');
+    setLitGlossary('');
+    setLitExcerpt('');
+    setLitContent('');
+    setLitCoverUrl(STORY_COVER_1);
+    setLitPaid(true);
+    setLitPrice(45);
+    setLitFileName('');
+    setLitFileDataUrl('');
+    setLitExternalUrl('');
+    setLitQuizQuestions([]);
+  };
+
+  const handleStartEditLiterature = (work: LiteratureWork) => {
+    setEditingLitId(work.id);
+    setEditingLitAuthorUid(work.authorUid || '');
+    setLitTitleAr(work.titleAr || '');
+    setLitTitleEn(work.titleEn || '');
+    setLitAuthor(work.authorName || 'William Shakespeare');
+    setLitGenre(work.genre || 'drama');
+    setLitLevel(work.levelLabel || 'B1–B2 · لغة مبسطة للطلاب');
+    setLitArabicIntro(work.arabicIntro || '');
+    setLitGlossary(work.glossarySample || '');
+    setLitExcerpt(work.previewExcerpt || '');
+    setLitContent(work.contentText || '');
+    setLitCoverUrl(work.coverUrl || STORY_COVER_1);
+    setLitPaid(Boolean(work.isPaid && work.priceEgp > 0));
+    setLitPrice(work.priceEgp ?? 45);
+    setLitFileName(work.fileName || '');
+    setLitFileDataUrl(work.fileDataUrl || '');
+    setLitExternalUrl(work.externalUrl || '');
+    setLitQuizQuestions(parseSimpleQuizJson(work.quizJson));
+    setFeedback('');
+  };
+
+  const handleGenerateLiteraturePreview = async (opts?: {
+    dataUrl?: string;
+    fileName?: string;
+    externalUrl?: string;
+    pdfSampleBase64?: string;
+    rawText?: string;
+    silentIfNoSource?: boolean;
+    customFeedback?: string;
+  }) => {
+    const activeDataUrl = opts?.dataUrl ?? litFileDataUrl;
+    const activeFileName = (opts?.fileName ?? litFileName).toLowerCase();
+    const activeExternal = (opts?.externalUrl ?? litExternalUrl).trim();
+
+    let fileBase64 = opts?.pdfSampleBase64 || '';
+    let mimeType = fileBase64 ? 'application/pdf' : '';
+    let rawText = opts?.rawText || '';
+
+    if (!fileBase64 && !rawText && activeDataUrl) {
+      const match = activeDataUrl.match(/^data:([^;]+);base64,(.+)$/);
+      if (match) {
+        const detectedMime = match[1].toLowerCase();
+        const b64 = match[2];
+        if (detectedMime.startsWith('text/') || activeFileName.endsWith('.txt') || activeFileName.endsWith('.html')) {
+          try {
+            const bin = atob(b64);
+            const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+            rawText = new TextDecoder('utf-8').decode(bytes).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          } catch {
+            rawText = '';
+          }
+        } else if (detectedMime === 'application/pdf' || detectedMime.startsWith('image/')) {
+          fileBase64 = b64;
+          mimeType = detectedMime;
+        }
+      }
+    }
+
+    if (!fileBase64 && !rawText.trim() && !activeExternal) {
+      if (!opts?.silentIfNoSource) {
+        setFeedback(
+          lang === 'ar'
+            ? 'ارفقي ملف الـ PDF أو الصقي رابط Google Drive أولاً ليقرأه التطبيق ويكتب المقدمة والقاموس والمقتطف تلقائياً.'
+            : 'Attach the PDF or paste a Google Drive link first to auto-generate preview.'
+        );
+      }
+      return;
+    }
+
+    setLitGeneratingPreview(true);
+    if (!opts?.silentIfNoSource) setFeedback('');
+    try {
+      const resp = await fetch('/api/ai/literature-preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          titleAr: litTitleAr,
+          titleEn: litTitleEn,
+          authorName: litAuthor,
+          levelLabel: litLevel,
+          fileBase64: fileBase64 || undefined,
+          mimeType: mimeType || undefined,
+          rawText: rawText || undefined,
+          externalUrl: !fileBase64 && !rawText ? activeExternal : undefined,
+        }),
+      });
+      const data = (await resp.json().catch(() => ({}))) as {
+        arabicIntro?: string;
+        glossarySample?: string;
+        previewExcerpt?: string;
+        error?: string;
+      };
+      if (!resp.ok) {
+        throw new Error(data.error || 'Failed to generate literature preview');
+      }
+      if (data.arabicIntro && !litArabicIntro.trim()) setLitArabicIntro(data.arabicIntro);
+      if (data.glossarySample && !litGlossary.trim()) setLitGlossary(data.glossarySample);
+      if (data.previewExcerpt && !litExcerpt.trim()) setLitExcerpt(data.previewExcerpt);
+
+      setFeedback(
+        opts?.customFeedback ||
+          (lang === 'ar'
+            ? 'تمت قراءة الملف وتجهيز المقدمة العربية ونموذج القاموس والمقتطف المجاني تلقائياً!'
+            : 'Arabic intro, glossary sample, and English excerpt auto-generated!')
+      );
+    } catch (err) {
+      setFeedback(
+        err instanceof Error
+          ? err.message
+          : lang === 'ar'
+          ? 'تعذر قراءة الملف تلقائياً، تأكدي أن رابط Google Drive متاح للجميع.'
+          : 'Could not extract literature preview.'
+      );
+    } finally {
+      setLitGeneratingPreview(false);
+    }
+  };
+
+  const handleLitSamplePdfPick = async (file: File | undefined, oversizeMbNote?: string) => {
+    if (!file) return;
+    setLitGeneratingPreview(true);
+    setFeedback('');
+    try {
+      const sample = await extractOpeningPdfSampleBase64(file, 3);
+      await handleGenerateLiteraturePreview({
+        pdfSampleBase64: sample.base64,
+        fileName: file.name,
+        customFeedback: oversizeMbNote
+          ? lang === 'ar'
+            ? `✓ تم استخراج المقدمة والقاموس والمقتطف المجاني تلقائياً من أول 3 صفحات! وبسبب حجم الملف الكبير (${oversizeMbNote} MB — الحد الأقصى للحفظ المباشر 650 KB لحماية سرعة الموقع)، ارفعي الملف الكامل على Google Drive والصقي رابطه بالأسفل.`
+            : `✓ Auto-extracted intro, glossary & excerpt! Since full PDF is ${oversizeMbNote} MB (above 650 KB limit), paste a Google Drive link below.`
+          : undefined,
+      });
+    } catch {
+      setLitGeneratingPreview(false);
+      setFeedback(
+        lang === 'ar'
+          ? 'تعذر قراءة صفحات الـ PDF (قد يكون محمياً بكلمة سر). جربي لصق رابط Google Drive بالأسفل.'
+          : 'Could not read PDF opening pages.'
+      );
+    }
+  };
+
+  const handleSaveLiteratureWork = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const validExternal = validateHttpsExternalUrl(litExternalUrl);
+    if (validExternal === null) return;
+
+    const numericPrice = Math.min(100000, Math.max(0, Math.round(Number(litPrice) || 0)));
+    const finalIsPaid = litPaid && numericPrice > 0;
+    const finalPrice = finalIsPaid ? numericPrice : 0;
+    const cleanCover = litCoverUrl.trim().slice(0, 120000);
+    const quizSerialized =
+      litQuizQuestions.length > 0 ? JSON.stringify(litQuizQuestions).slice(0, 35000) : '';
+
+    setBusy(true);
+    try {
+      const basePayload = {
+        titleEn: (litTitleEn || litTitleAr).slice(0, 160),
+        titleAr: (litTitleAr || litTitleEn).slice(0, 160),
+        authorName: (litAuthor.trim() || 'William Shakespeare').slice(0, 100),
+        genre: litGenre,
+        levelLabel: (litLevel.trim() || 'B1–B2').slice(0, 60),
+        arabicIntro: (litArabicIntro.trim() || litTitleAr).slice(0, 2500),
+        glossarySample: litGlossary.trim().slice(0, 4000),
+        previewExcerpt: (litExcerpt.trim() || litTitleEn).slice(0, 3500),
+        contentText: (litContent.trim() || litArabicIntro || litExcerpt || litTitleEn).slice(0, 30000),
+        isPaid: finalIsPaid,
+        priceEgp: finalPrice,
+      };
+
+      if (editingLitId) {
+        if (editingLitAuthorUid === 'starter') {
+          await setDoc(doc(db, 'literature_works', editingLitId), {
+            ...basePayload,
+            ...(cleanCover ? { coverUrl: cleanCover } : {}),
+            ...(litFileName ? { fileName: litFileName.slice(0, 180) } : {}),
+            ...(litFileDataUrl ? { fileDataUrl: litFileDataUrl.slice(0, 920000) } : {}),
+            ...(validExternal ? { externalUrl: validExternal } : {}),
+            ...(quizSerialized ? { quizJson: quizSerialized } : {}),
+            authorUid: user.uid,
+            createdAt: serverTimestamp(),
+          });
+        } else {
+          await updateDoc(doc(db, 'literature_works', editingLitId), {
+            ...basePayload,
+            coverUrl: cleanCover ? cleanCover : deleteField(),
+            fileName: litFileName ? litFileName.slice(0, 180) : deleteField(),
+            fileDataUrl: litFileDataUrl ? litFileDataUrl.slice(0, 920000) : deleteField(),
+            externalUrl: validExternal ? validExternal : deleteField(),
+            quizJson: quizSerialized ? quizSerialized : deleteField(),
+          });
+        }
+        resetLiteratureForm();
+        setFeedback(
+          lang === 'ar'
+            ? 'تم تحديث العمل الأدبي وملف الـ PDF بنجاح!'
+            : 'Literature work updated!'
+        );
+      } else {
+        await addDoc(collection(db, 'literature_works'), {
+          ...basePayload,
+          ...(cleanCover ? { coverUrl: cleanCover } : {}),
+          ...(litFileName ? { fileName: litFileName.slice(0, 180) } : {}),
+          ...(litFileDataUrl ? { fileDataUrl: litFileDataUrl.slice(0, 920000) } : {}),
+          ...(validExternal ? { externalUrl: validExternal } : {}),
+          ...(quizSerialized ? { quizJson: quizSerialized } : {}),
+          authorUid: user.uid,
+          createdAt: serverTimestamp(),
+        });
+        resetLiteratureForm();
+        setFeedback(
+          lang === 'ar'
+            ? 'تم نشر العمل الأدبي المبسّط وملف الـ PDF بنجاح!'
+            : 'Simplified literature work published!'
+        );
+      }
+    } catch (err) {
+      handleFirestoreError(
+        err,
+        editingLitId ? OperationType.UPDATE : OperationType.CREATE,
+        editingLitId ? `literature_works/${editingLitId}` : 'literature_works'
       );
     } finally {
       setBusy(false);
@@ -1501,16 +1853,139 @@ export function AdminDashboardModal({
         termPromoTitleEn: termPromoTitleEn.trim().slice(0, 140),
         termPromoSubtitleAr: termPromoSubtitleAr.trim().slice(0, 240),
         termPromoSubtitleEn: termPromoSubtitleEn.trim().slice(0, 240),
+        ieltsMockPriceEgp: Math.max(0, Number(ieltsMockPrice) || 0),
+        ieltsMonthlyPriceEgp: Math.max(0, Number(ieltsMonthlyPrice) || 0),
+        ieltsQuarterlyPriceEgp: Math.max(0, Number(ieltsQuarterlyPrice) || 0),
+        literatureBundleEnabled,
+        literatureBundlePriceEgp: Math.max(0, Number(literatureBundlePrice) || 0),
         seeded: true,
         updatedAt: serverTimestamp(),
       });
       setFeedback(
         lang === 'ar'
-          ? 'تم حفظ الإعدادات وإعلان باقة الترم بنجاح!'
-          : 'Settings & Term Offer banner saved!'
+          ? 'تم حفظ الإعدادات وإعلان باقة الترم وأسعار IELTS بنجاح!'
+          : 'Settings, Term Offer & IELTS Pricing saved!'
       );
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'settings/global');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleGenerateIeltsTest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setIeltsGenerating(true);
+    setFeedback('');
+    try {
+      const idToken = await user.getIdToken();
+      const nextNum =
+        ieltsTests.length > 0
+          ? Math.max(...ieltsTests.map((x) => x.testNumber || 0)) + 1
+          : 7;
+      const resp = await fetch('/api/ai/ielts-generate-test', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          moduleType: ieltsGenModule,
+          topicTheme: ieltsGenTheme.trim(),
+          testNumber: nextNum,
+          priceEgp: Math.max(0, Number(ieltsGenPrice) || 0),
+        }),
+      });
+      const data = (await resp.json()) as Omit<IeltsTest, 'authorUid' | 'createdAt'> & {
+        error?: string;
+      };
+      if (!resp.ok) {
+        throw new Error(data.error || 'Failed to generate IELTS test.');
+      }
+      setIeltsDraft(data);
+      setFeedback(
+        lang === 'ar'
+          ? 'تم توليد اختبار IELTS أصلي كامل! راجع تفاصيله بالأسفل ثم اضغط نشر في المنصة.'
+          : 'Original IELTS Mock Test drafted! Review below and publish.'
+      );
+    } catch (err) {
+      setFeedback(
+        err instanceof Error
+          ? err.message
+          : lang === 'ar'
+          ? 'تعذر توليد الاختبار الآن.'
+          : 'Could not generate test.'
+      );
+    } finally {
+      setIeltsGenerating(false);
+    }
+  };
+
+  const handlePublishIeltsDraft = async () => {
+    if (!user || !ieltsDraft) return;
+    setBusy(true);
+    setFeedback('');
+    try {
+      const { id, ...rest } = ieltsDraft;
+      await setDoc(doc(db, 'ielts_tests', id), {
+        ...rest,
+        authorUid: user.uid,
+        createdAt: serverTimestamp(),
+      });
+      setIeltsDraft(null);
+      setIeltsGenTheme('');
+      setFeedback(
+        lang === 'ar'
+          ? 'تم نشر اختبار IELTS الجديد في الموقع بنجاح!'
+          : 'New IELTS Mock Test published to the portal!'
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `ielts_tests/${ieltsDraft.id}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleIeltsPaid = async (test: IeltsTest) => {
+    if (!user) return;
+    setBusy(true);
+    try {
+      const nextPaid = !test.isPaid;
+      const { id, ...rest } = test;
+      await setDoc(
+        doc(db, 'ielts_tests', id),
+        {
+          ...rest,
+          isPaid: nextPaid,
+          priceEgp: nextPaid ? test.priceEgp || settings.ieltsMockPriceEgp || 60 : 0,
+          authorUid: user.uid,
+          createdAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+      setFeedback(
+        lang === 'ar'
+          ? nextPaid
+            ? 'تم تحويل الاختبار إلى مدفوع!'
+            : 'تم تحويل الاختبار إلى مجاني!'
+          : 'Updated IELTS test access mode.'
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `ielts_tests/${test.id}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteIeltsTest = async (test: IeltsTest) => {
+    setBusy(true);
+    try {
+      await deleteDoc(doc(db, 'ielts_tests', test.id));
+      onStarterItemDeleted?.(test.id);
+      setFeedback(lang === 'ar' ? 'تم حذف اختبار IELTS بنجاح.' : 'IELTS test removed.');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `ielts_tests/${test.id}`);
     } finally {
       setBusy(false);
     }
@@ -2030,6 +2505,24 @@ export function AdminDashboardModal({
       } else if (targetType === 'german_booklet') {
         const gb = germanBooklets.find((b) => b.id === targetId);
         if (gb) targetTitle = lang === 'ar' ? gb.titleAr : gb.titleEn;
+      } else if (targetType === 'literature') {
+        if (targetId === 'all_literature') {
+          targetTitle =
+            lang === 'ar'
+              ? 'باقة الأدب الإنجليزي المبسطة الكاملة'
+              : 'Complete English Literature Bundle';
+        } else {
+          const lit = literatureWorks.find((w) => w.id === targetId);
+          if (lit) targetTitle = lang === 'ar' ? lit.titleAr : lit.titleEn;
+        }
+      } else if (targetType === 'ielts_all') {
+        targetTitle =
+          lang === 'ar'
+            ? 'باقة IELTS الشاملة (كل الاختبارات)'
+            : 'IELTS All-Access Mock Pass';
+      } else if (targetType === 'ielts_test') {
+        const it = ieltsTests.find((x) => x.id === targetId);
+        if (it) targetTitle = lang === 'ar' ? it.titleAr : it.titleEn;
       }
 
       const newCode = generateRandomActivationCode('LC');
@@ -2248,7 +2741,9 @@ export function AdminDashboardModal({
                     ['quizbank', lang === 'ar' ? 'بنك الأسئلة والاشتراكات' : 'Question Bank & Subs'],
                     ['courses', lang === 'ar' ? 'الكورسات (Affiliate)' : 'Affiliate Courses'],
                     ['stories', lang === 'ar' ? 'القصص' : 'Stories'],
-                    ['german', lang === 'ar' ? `مذكرات الألماني (${germanBooklets.length})` : `German Booklets (${germanBooklets.length})`],
+                    ['literature', lang === 'ar' ? `الأدب الإنجليزي (${literatureWorks.length})` : `Literature (${literatureWorks.length})`],
+                    ['german', lang === 'ar' ? `اللغات والمحادثات MP3 (${germanBooklets.length})` : `Languages & MP3 (${germanBooklets.length})`],
+                    ['ielts', lang === 'ar' ? `اختبارات IELTS (${ieltsTests.length})` : `IELTS Hub (${ieltsTests.length})`],
                     ['papers', lang === 'ar' ? `الأوراق والكتب (${papers.length})` : `Papers & Books (${papers.length})`],
                     ['news', lang === 'ar' ? 'الأخبار' : 'News'],
                     ['links', lang === 'ar' ? 'روابط البوستات' : 'Post Links'],
@@ -3285,19 +3780,36 @@ export function AdminDashboardModal({
                     <input
                       type="file"
                       className="hidden"
-                      onChange={(e) =>
-                        handleFileRead(e.target.files?.[0], (n, d) => {
-                          setStFileName(n);
-                          setStFileDataUrl(d);
-                          if (!stPreview.trim()) {
-                            void handleGenerateStoryExcerpt({
-                              dataUrl: d,
-                              fileName: n,
-                              silentIfNoSource: true,
-                            });
-                          }
-                        })
-                      }
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        if (file.size <= MAX_DIRECT_FILE_BYTES) {
+                          handleFileRead(file, (n, d) => {
+                            setStFileName(n);
+                            setStFileDataUrl(d);
+                            if (!stPreview.trim()) {
+                              void handleGenerateStoryExcerpt({
+                                dataUrl: d,
+                                fileName: n,
+                                silentIfNoSource: true,
+                              });
+                            }
+                          });
+                        } else {
+                          const mb = (file.size / (1024 * 1024)).toFixed(1);
+                          setStFileName(file.name);
+                          setStFileDataUrl('');
+                          void (async () => {
+                            await handleStorySamplePdfPick(file);
+                            setFeedback(
+                              lang === 'ar'
+                                ? `تمت قراءة القصة (${mb} MB) واستخراج المقتطف المجاني تلقائياً! ولأن الرواية أكبر من 650 KB (حد قاعدة البيانات لسرعة الموقع)، ارفعيها على Google Drive والصقي الرابط في الخانة بالأسفل.`
+                                : `Auto-extracted preview from ${mb} MB PDF! Since it exceeds 650KB, paste the Google Drive share link below.`
+                            );
+                          })();
+                        }
+                      }}
                     />
                   </label>
                   {stFileDataUrl && (
@@ -3333,18 +3845,62 @@ export function AdminDashboardModal({
                       </div>
                     </div>
                   )}
-                  <input
-                    type="url"
-                    dir="ltr"
-                    placeholder={
-                      lang === 'ar'
-                        ? 'أو رابط Google Drive للقصة (https://drive.google.com/...)'
-                        : 'Or Google Drive link for story PDF (https://...)'
-                    }
-                    value={stExternalUrl}
-                    onChange={(e) => setStExternalUrl(e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg font-mono-num"
+                  <div className="space-y-1.5">
+                    <input
+                      type="url"
+                      dir="ltr"
+                      placeholder={
+                        lang === 'ar'
+                          ? 'أو رابط Google Drive للقصة الكبيرة بأي حجم (https://drive.google.com/...)'
+                          : 'Or Google Drive link for any size story PDF (https://...)'
+                      }
+                      value={stExternalUrl}
+                      onChange={(e) => setStExternalUrl(e.target.value)}
+                      onBlur={(e) => {
+                        const val = e.target.value.trim();
+                        if (val.startsWith('https://') && !stPreview.trim() && !stGeneratingExcerpt) {
+                          void handleGenerateStoryExcerpt({
+                            externalUrl: val,
+                            silentIfNoSource: true,
+                          });
+                        }
+                      }}
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg font-mono-num"
+                    />
+                    {stExternalUrl.trim().startsWith('https://') && (
+                      <button
+                        type="button"
+                        disabled={stGeneratingExcerpt}
+                        onClick={() =>
+                          void handleGenerateStoryExcerpt({ externalUrl: stExternalUrl })
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-sky-900 bg-sky-50 border border-sky-200 rounded-lg hover:bg-sky-100 disabled:opacity-60"
+                      >
+                        <Wand2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {stGeneratingExcerpt
+                            ? lang === 'ar'
+                              ? 'جاري استخراج المقتطف من اللينك...'
+                              : 'Extracting from link...'
+                            : lang === 'ar'
+                            ? 'استخراج المقتطف المجاني والملخص تلقائياً من اللينك'
+                            : 'Auto-extract free excerpt from link'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+
+                  <NovelQuizBankImporter
+                    lang={lang}
+                    headingAr="بنك أسئلة وامتحان الرواية / القصة (للطلاب)"
+                    headingEn="Story / Novel Question Bank & Exam"
+                    workTitle={stTitleAr || stTitleEn}
+                    externalUrl={stExternalUrl}
+                    questions={stQuizQuestions}
+                    onChange={setStQuizQuestions}
+                    onStatusMessage={setFeedback}
                   />
+
                   <button
                     type="submit"
                     disabled={busy}
@@ -3361,7 +3917,9 @@ export function AdminDashboardModal({
                 </form>
 
                 <div className="lg:col-span-7 divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
-                  {stories.map((story) => (
+                  {stories.map((story) => {
+                    const stQuizCount = parseSimpleQuizJson(story.quizJson).length;
+                    return (
                     <div key={story.id} className="p-3.5 flex items-center justify-between gap-3 bg-white">
                       <div className="flex items-center gap-3 min-w-0">
                         <img
@@ -3383,6 +3941,11 @@ export function AdminDashboardModal({
                                 ? 'مجاني'
                                 : 'Free'}
                             </span>
+                            {stQuizCount > 0 && (
+                              <span className="ms-2 font-bold text-indigo-700">
+                                · {lang === 'ar' ? `امتحان (${stQuizCount} سؤال)` : `Exam (${stQuizCount} Qs)`}
+                              </span>
+                            )}
                           </p>
                           <p className="text-[11px] text-slate-500 truncate">
                             {story.fileDataUrl
@@ -3428,9 +3991,382 @@ export function AdminDashboardModal({
                         </button>
                       </div>
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
               </div>
+              </div>
+            )}
+
+            {tab === 'literature' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <form
+                  onSubmit={handleSaveLiteratureWork}
+                  className="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-slate-900">
+                      {editingLitId
+                        ? lang === 'ar'
+                          ? 'تعديل عمل أدبي / مسرحية شكسبير PDF'
+                          : 'Edit Literature Work'
+                        : lang === 'ar'
+                        ? 'إضافة مسرحية شكسبير / رواية مبسطة PDF'
+                        : 'Add Simplified Literature / Drama PDF'}
+                    </h3>
+                    {editingLitId && (
+                      <button
+                        type="button"
+                        onClick={resetLiteratureForm}
+                        className="text-xs font-semibold text-rose-700 hover:underline"
+                      >
+                        {lang === 'ar' ? 'إلغاء التعديل' : 'Cancel Edit'}
+                      </button>
+                    )}
+                  </div>
+
+                  <input
+                    type="text"
+                    required
+                    placeholder={lang === 'ar' ? 'اسم المسرحية / الرواية بالعربي' : 'Arabic Title'}
+                    value={litTitleAr}
+                    onChange={(e) => setLitTitleAr(e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                  />
+                  <input
+                    type="text"
+                    dir="ltr"
+                    placeholder={lang === 'ar' ? 'الاسم بالإنجليزية (مثال: King Lear Simplified PDF)' : 'English Title'}
+                    value={litTitleEn}
+                    onChange={(e) => setLitTitleEn(e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                  />
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <input
+                      type="text"
+                      required
+                      value={litAuthor}
+                      onChange={(e) => setLitAuthor(e.target.value)}
+                      placeholder="Author (e.g. William Shakespeare)"
+                      className="px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                    />
+                    <select
+                      value={litGenre}
+                      onChange={(e) =>
+                        setLitGenre(e.target.value as 'drama' | 'novel' | 'poetry')
+                      }
+                      className="px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                    >
+                      <option value="drama">{lang === 'ar' ? 'مسرح ودراما' : 'Drama / Play'}</option>
+                      <option value="novel">{lang === 'ar' ? 'رواية مبسطة' : 'Simplified Novel'}</option>
+                      <option value="poetry">{lang === 'ar' ? 'شعر ونثر' : 'Poetry & Prose'}</option>
+                    </select>
+                  </div>
+
+                  <input
+                    type="text"
+                    required
+                    value={litLevel}
+                    onChange={(e) => setLitLevel(e.target.value)}
+                    placeholder={lang === 'ar' ? 'المستوى (مثال: B1–B2 · لغة مبسطة)' : 'Level'}
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                  />
+
+                  {/* Auto-Extract Arabic Intro, Glossary & English Excerpt */}
+                  <div className="bg-sky-50/70 border border-sky-200 rounded-xl p-3 space-y-2">
+                    <span className="block text-[11px] font-bold text-sky-950">
+                      {lang === 'ar'
+                        ? 'تجهيز المعاينة المجانية تلقائياً (المقدمة العربي + نموذج القاموس + المقتطف):'
+                        : 'Auto-Generate Free Preview (Arabic Intro, Glossary & Excerpt):'}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={litGeneratingPreview}
+                        onClick={() => void handleGenerateLiteraturePreview()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-white bg-sky-900 rounded-lg hover:bg-sky-800 disabled:opacity-60"
+                      >
+                        <Wand2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {litGeneratingPreview
+                            ? lang === 'ar'
+                              ? 'جاري قراءة العمل الأدبي...'
+                              : 'Reading PDF...'
+                            : lang === 'ar'
+                            ? 'اقرأ الملف أو اللينك واكتب المعاينة تلقائياً'
+                            : 'Auto-Extract From File or Link'}
+                        </span>
+                      </button>
+
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold text-sky-950 bg-white border border-sky-300 rounded-lg cursor-pointer hover:bg-sky-100">
+                        <FileText className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {lang === 'ar'
+                            ? 'قراءة من PDF كبير (أول 3 صفحات)'
+                            : 'Read Opening Pages (Large PDF)'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="application/pdf,.pdf"
+                          disabled={litGeneratingPreview}
+                          className="hidden"
+                          onChange={(e) => {
+                            void handleLitSamplePdfPick(e.target.files?.[0]);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <textarea
+                    rows={3}
+                    required
+                    placeholder={
+                      lang === 'ar'
+                        ? 'المقدمة العربية للرواية/المسرحية (تظهر مجاناً وتُكتب تلقائياً عند اختيار الملف أو اللينك)'
+                        : 'Arabic introduction (shown as free preview)'
+                    }
+                    value={litArabicIntro}
+                    onChange={(e) => setLitArabicIntro(e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                  />
+
+                  <textarea
+                    rows={3}
+                    placeholder={
+                      lang === 'ar'
+                        ? 'نموذج من القاموس (كل سطر: الكلمة | المعنى بالعربي | التعريف بالإنجليزي)'
+                        : 'Sample glossary lines (word | Arabic | English definition)'
+                    }
+                    value={litGlossary}
+                    onChange={(e) => setLitGlossary(e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                  />
+
+                  <textarea
+                    rows={3}
+                    placeholder={
+                      lang === 'ar'
+                        ? 'مقتطف معاينة من الفصل الأول بالإنجليزية المبسطة'
+                        : 'Chapter 1 simplified English excerpt'
+                    }
+                    dir="ltr"
+                    value={litExcerpt}
+                    onChange={(e) => setLitExcerpt(e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                  />
+
+                  {/* Upload PDF or Google Drive Link */}
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-2">
+                    <p className="text-[11px] font-bold text-amber-950">
+                      {lang === 'ar'
+                        ? 'ملف الـ PDF الكامل (المقدمة + الفصول + القواميس + الامتحانات السابقة)'
+                        : 'Full Simplified PDF File'}
+                    </p>
+                    <label className="flex items-center gap-2 px-3 py-2 text-xs bg-white border border-dashed border-amber-400 rounded-lg cursor-pointer hover:bg-amber-100/50">
+                      <Upload className="w-3.5 h-3.5 text-amber-800 shrink-0" />
+                      <span className="truncate">
+                        {litFileName || (lang === 'ar' ? 'رفع ملف PDF مباشرة (حتى 650 كيلوبايت)' : 'Upload PDF (up to 650KB)')}
+                      </span>
+                      <input
+                        type="file"
+                        accept="application/pdf,.pdf"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          if (file.size <= MAX_DIRECT_FILE_BYTES) {
+                            handleFileRead(file, (n, d) => {
+                              setLitFileName(n);
+                              setLitFileDataUrl(d);
+                              if (!litArabicIntro.trim() || !litExcerpt.trim()) {
+                                void handleGenerateLiteraturePreview({
+                                  dataUrl: d,
+                                  fileName: n,
+                                  silentIfNoSource: true,
+                                });
+                              }
+                            });
+                          } else {
+                            const mb = (file.size / (1024 * 1024)).toFixed(1);
+                            setLitFileName(file.name);
+                            setLitFileDataUrl('');
+                            void handleLitSamplePdfPick(file, mb);
+                          }
+                        }}
+                      />
+                    </label>
+                    <input
+                      type="url"
+                      dir="ltr"
+                      placeholder={
+                        lang === 'ar'
+                          ? 'أو رابط Google Drive للملفات الأكبر من 650KB بأي حجم (https://drive.google.com/...)'
+                          : 'Or Google Drive PDF share link (https://...)'
+                      }
+                      value={litExternalUrl}
+                      onChange={(e) => setLitExternalUrl(e.target.value)}
+                      onBlur={(e) => {
+                        const val = e.target.value.trim();
+                        if (
+                          val.startsWith('https://') &&
+                          (!litArabicIntro.trim() || !litExcerpt.trim()) &&
+                          !litGeneratingPreview
+                        ) {
+                          void handleGenerateLiteraturePreview({
+                            externalUrl: val,
+                            silentIfNoSource: true,
+                          });
+                        }
+                      }}
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg font-mono-num"
+                    />
+                  </div>
+
+                  {/* Cover + Pricing */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <label className="flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-sky-900 bg-sky-50 border border-dashed border-sky-300 rounded-lg cursor-pointer hover:bg-sky-100">
+                      <ImagePlus className="w-4 h-4 shrink-0" />
+                      <span>{lang === 'ar' ? 'صورة غلاف' : 'Cover Image'}</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            handleFileRead(file, (_, d) => setLitCoverUrl(d.slice(0, 120000)));
+                          }
+                          e.currentTarget.value = '';
+                        }}
+                      />
+                    </label>
+                    <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5">
+                      <label className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                        <input
+                          type="checkbox"
+                          checked={litPaid}
+                          onChange={(e) => setLitPaid(e.target.checked)}
+                        />
+                        <span>{lang === 'ar' ? 'مدفوع' : 'Paid'}</span>
+                      </label>
+                      {litPaid && (
+                        <input
+                          type="number"
+                          min={1}
+                          value={litPrice}
+                          onChange={(e) => setLitPrice(Number(e.target.value))}
+                          className="w-20 px-2 py-1 text-xs border border-slate-300 rounded font-mono-num"
+                        />
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Question Bank PDF / Text Importer & Past-Exam Builder */}
+                  <NovelQuizBankImporter
+                    lang={lang}
+                    headingAr="بنك أسئلة وامتحان الرواية / المسرحية"
+                    headingEn="Novel / Drama Question Bank & Exam"
+                    workTitle={litTitleAr || litTitleEn}
+                    externalUrl={litExternalUrl}
+                    questions={litQuizQuestions}
+                    onChange={setLitQuizQuestions}
+                    onStatusMessage={setFeedback}
+                  />
+
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="w-full px-4 py-2.5 text-xs font-bold bg-sky-900 text-white rounded-lg hover:bg-sky-800"
+                  >
+                    {editingLitId
+                      ? lang === 'ar'
+                        ? 'حفظ تعديلات العمل الأدبي'
+                        : 'Save Literature Updates'
+                      : lang === 'ar'
+                      ? 'نشر العمل الأدبي في المنصة'
+                      : 'Publish Literature Work'}
+                  </button>
+                </form>
+
+                <div className="lg:col-span-7 divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden max-h-[700px] overflow-y-auto">
+                  {literatureWorks.map((work) => {
+                    const litQuizCount = parseSimpleQuizJson(work.quizJson).length;
+                    return (
+                    <div
+                      key={work.id}
+                      className="p-3.5 flex items-center justify-between gap-3 bg-white"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {work.coverUrl ? (
+                          <img
+                            src={work.coverUrl}
+                            alt={lang === 'ar' ? work.titleAr : work.titleEn}
+                            className="w-12 h-14 rounded-lg object-cover border border-slate-200 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-12 h-14 rounded-lg bg-slate-900 text-amber-300 flex items-center justify-center text-[10px] font-bold shrink-0">
+                            LIT
+                          </div>
+                        )}
+                        <div className="min-w-0 space-y-1">
+                          <p className="text-sm font-semibold text-slate-900 truncate">
+                            {lang === 'ar' ? work.titleAr : work.titleEn}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {work.authorName} · {work.levelLabel} ·{' '}
+                            <span
+                              className={
+                                work.isPaid && work.priceEgp > 0
+                                  ? 'font-semibold text-amber-700'
+                                  : 'font-semibold text-emerald-700'
+                              }
+                            >
+                              {work.isPaid && work.priceEgp > 0
+                                ? `${work.priceEgp} EGP`
+                                : lang === 'ar'
+                                ? 'مجاني'
+                                : 'Free'}
+                            </span>
+                            {litQuizCount > 0 && (
+                              <span className="ms-2 font-bold text-indigo-700">
+                                · {lang === 'ar' ? `امتحان (${litQuizCount} سؤال)` : `Exam (${litQuizCount} Qs)`}
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleStartEditLiterature(work)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-lg"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>{lang === 'ar' ? 'تعديل' : 'Edit'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleDeleteDoc(
+                              'literature_works',
+                              work.id,
+                              work.authorUid === 'starter'
+                            )
+                          }
+                          className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                  })}
+                </div>
               </div>
             )}
 
@@ -3444,11 +4380,11 @@ export function AdminDashboardModal({
                     <h3 className="text-sm font-bold text-slate-900">
                       {editingGermanId
                         ? lang === 'ar'
-                          ? 'تعديل مذكرة محادثات ألماني'
-                          : 'Edit German Booklet'
+                          ? 'تعديل باقة المحادثات + MP3'
+                          : 'Edit Conversation Booklet + MP3'
                         : lang === 'ar'
-                        ? 'إضافة مذكرة محادثات ألماني ↔ عربي'
-                        : 'Add German-Arabic Conversation Booklet'}
+                        ? 'إضافة محادثات لغة (إيطالي / ألماني / تركي) + MP3'
+                        : 'Add Conversation Booklet + MP3'}
                     </h3>
                     {editingGermanId && (
                       <button
@@ -3461,17 +4397,50 @@ export function AdminDashboardModal({
                     )}
                   </div>
 
+                  {/* Language Switcher */}
+                  <div className="bg-white border border-slate-200 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-800">
+                      {lang === 'ar' ? 'اختر اللغة:' : 'Language:'}
+                    </span>
+                    <div className="inline-flex gap-1">
+                      {(
+                        [
+                          { id: 'it', ar: 'إيطالي 🇮🇹', en: 'Italian' },
+                          { id: 'de', ar: 'ألماني 🇩🇪', en: 'German' },
+                          { id: 'tr', ar: 'تركي 🇹🇷', en: 'Turkish' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setGeLanguage(opt.id)}
+                          className={`px-2.5 py-1 text-xs font-bold rounded-md border ${
+                            geLanguage === opt.id
+                              ? 'bg-sky-900 text-white border-sky-900'
+                              : 'bg-slate-50 text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          {lang === 'ar' ? opt.ar : opt.en}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   <input
                     type="text"
                     required
-                    placeholder={lang === 'ar' ? 'عنوان المذكرة بالعربية' : 'Arabic Title'}
+                    placeholder={
+                      lang === 'ar'
+                        ? 'عنوان الباقة (مثال: المستوى الأول إيطالي: 20 محادثة + MP3)'
+                        : 'Arabic Title'
+                    }
                     value={geTitleAr}
                     onChange={(e) => setGeTitleAr(e.target.value)}
                     className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
                   />
                   <input
                     type="text"
-                    placeholder={lang === 'ar' ? 'العنوان بالإنجليزية أو الألمانية (اختياري)' : 'English / German Title'}
+                    placeholder={lang === 'ar' ? 'العنوان بالإنجليزية أو لغة المحادثة (اختياري)' : 'English Title'}
                     value={geTitleEn}
                     onChange={(e) => setGeTitleEn(e.target.value)}
                     className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
@@ -3482,7 +4451,7 @@ export function AdminDashboardModal({
                       required
                       value={geLevel}
                       onChange={(e) => setGeLevel(e.target.value)}
-                      placeholder={lang === 'ar' ? 'المستوى (مثال: A1 · مبتدئ)' : 'Level (e.g. A1)'}
+                      placeholder={lang === 'ar' ? 'المستوى (المستوى الأول / المتقدم)' : 'Level'}
                       className="px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
                     />
                     <input
@@ -3493,13 +4462,13 @@ export function AdminDashboardModal({
                         setGeTopicAr(e.target.value);
                         if (!editingGermanId) setGeTopicEn(e.target.value);
                       }}
-                      placeholder={lang === 'ar' ? 'الموضوع (سفر، مطعم...)' : 'Topic (Arabic)'}
+                      placeholder={lang === 'ar' ? 'الموضوع (20 محادثة...)' : 'Topic (Arabic)'}
                       className="px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
                     />
                   </div>
                   <textarea
                     rows={2}
-                    placeholder={lang === 'ar' ? 'وصف المذكرة وعدد المواقف' : 'Short description'}
+                    placeholder={lang === 'ar' ? 'وصف المحادثات والمستوى' : 'Short description'}
                     value={geDescAr}
                     onChange={(e) => {
                       setGeDescAr(e.target.value);
@@ -3510,8 +4479,8 @@ export function AdminDashboardModal({
                   <div className="space-y-1">
                     <label className="block text-[11px] font-semibold text-slate-700">
                       {lang === 'ar'
-                        ? 'عينة المعاينة المجانية (كل سطر: الجملة بالألماني | النطق بالعربي | الترجمة)'
-                        : 'Free preview lines (German | Pronunciation | Arabic per line)'}
+                        ? 'عينة المعاينة المجانية (كل سطر: الجملة باللغة | النطق بالعربي | الترجمة)'
+                        : 'Free preview lines (Phrase | Pronunciation | Arabic per line)'}
                     </label>
                     <textarea
                       rows={3}
@@ -3522,66 +4491,79 @@ export function AdminDashboardModal({
                     />
                   </div>
                   <textarea
-                    rows={4}
+                    rows={3}
                     placeholder={
                       lang === 'ar'
-                        ? 'محتوى المذكرة الكامل للطباعة (أو ارفعي ملف PDF بالأسفل)'
-                        : 'Full printable booklet text (or upload PDF below)'
+                        ? 'نص الـ 20 محادثة كاملة هنا (أو ارفعي ملف PDF/Word بالأسفل)'
+                        : 'Full text of conversations (or upload PDF below)'
                     }
                     value={geContent}
                     onChange={(e) => setGeContent(e.target.value)}
                     className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
                   />
 
-                  {/* Cover upload */}
-                  <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
+                  {/* MP3 Audio Upload / Google Drive Link Box */}
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-slate-800">
-                        {lang === 'ar' ? 'غلاف المذكرة (اختياري)' : 'Cover Image (Optional)'}
+                      <span className="text-xs font-bold text-emerald-950 inline-flex items-center gap-1.5">
+                        <Headphones className="w-4 h-4" />
+                        <span>{lang === 'ar' ? 'ملف الصوت MP3 الخاص بالمستوى' : 'MP3 Audio Track'}</span>
                       </span>
-                      {geCoverUrl && (
+                      {(geAudioDataUrl || geAudioExternalUrl) && (
                         <button
                           type="button"
-                          onClick={() => setGeCoverUrl('')}
+                          onClick={() => {
+                            setGeAudioFileName('');
+                            setGeAudioDataUrl('');
+                            setGeAudioExternalUrl('');
+                          }}
                           className="text-[11px] font-semibold text-rose-600 hover:underline"
                         >
-                          {lang === 'ar' ? 'إزالة' : 'Remove'}
+                          {lang === 'ar' ? 'إزالة الصوت' : 'Clear Audio'}
                         </button>
                       )}
                     </div>
-                    <div className="flex items-center gap-3">
-                      {geCoverUrl ? (
-                        <img
-                          src={geCoverUrl}
-                          alt="German cover preview"
-                          className="w-16 h-14 object-cover rounded-lg border border-slate-200 shrink-0"
-                        />
-                      ) : (
-                        <div className="w-16 h-14 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[10px] text-slate-400 shrink-0">
-                          DE ↔ AR
-                        </div>
-                      )}
-                      <label className="flex-1 flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-sky-900 bg-sky-50 border border-dashed border-sky-300 rounded-lg cursor-pointer hover:bg-sky-100">
-                        <ImagePlus className="w-4 h-4 shrink-0" />
-                        <span>{lang === 'ar' ? 'رفع غلاف من جهازك' : 'Upload Cover'}</span>
-                        <input
-                          type="file"
-                          accept="image/png,image/jpeg,image/webp"
-                          className="hidden"
-                          onChange={(e) => {
-                            handleGermanCoverUpload(e.target.files?.[0]);
-                            e.currentTarget.value = '';
-                          }}
-                        />
-                      </label>
-                    </div>
+                    <p className="text-[11px] text-emerald-900 leading-relaxed">
+                      {lang === 'ar'
+                        ? 'للمقاطع القصيرة ارفعي الـ MP3 مباشرة (حتى 650KB). وللـ MP3 الطويل الخاص بـ 20 محادثة: ارفعيه على Google Drive واجعلي المشاركة «أي شخص لديه الرابط» والصقي الرابط هنا ليعمل المشغّل مباشرة.'
+                        : 'Upload small MP3 (<650KB) directly, or paste a public Google Drive MP3 link below for large audio files.'}
+                    </p>
+                    <label className="flex items-center gap-2 px-3 py-2 text-xs bg-white border border-dashed border-emerald-400 rounded-lg cursor-pointer hover:bg-emerald-100/50">
+                      <Upload className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                      <span className="truncate">
+                        {geAudioFileName || (lang === 'ar' ? 'رفع ملف MP3 مباشر (حتى 650KB)' : 'Upload MP3 (<650KB)')}
+                      </span>
+                      <input
+                        type="file"
+                        accept="audio/mpeg,audio/mp3,audio/*"
+                        className="hidden"
+                        onChange={(e) =>
+                          handleFileRead(e.target.files?.[0], (n, d) => {
+                            setGeAudioFileName(n);
+                            setGeAudioDataUrl(d);
+                          })
+                        }
+                      />
+                    </label>
+                    <input
+                      type="url"
+                      dir="ltr"
+                      placeholder={
+                        lang === 'ar'
+                          ? 'رابط Google Drive لملف الـ MP3 الكامل (https://drive.google.com/...)'
+                          : 'Or Google Drive / Direct MP3 link (https://...)'
+                      }
+                      value={geAudioExternalUrl}
+                      onChange={(e) => setGeAudioExternalUrl(e.target.value)}
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg font-mono-num"
+                    />
                   </div>
 
-                  {/* Pricing */}
+                  {/* Cover + Pricing */}
                   <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-slate-800">
-                        {lang === 'ar' ? 'التسعير' : 'Pricing'}
+                        {lang === 'ar' ? 'التسعير والغلاف' : 'Pricing & Cover'}
                       </span>
                       <div className="inline-flex p-0.5 bg-slate-100 rounded-lg">
                         <button
@@ -3600,7 +4582,7 @@ export function AdminDashboardModal({
                           type="button"
                           onClick={() => {
                             setGePaid(true);
-                            if (gePrice <= 0) setGePrice(70);
+                            if (gePrice <= 0) setGePrice(75);
                           }}
                           className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
                             gePaid ? 'bg-amber-600 text-white' : 'text-slate-600'
@@ -3610,27 +4592,43 @@ export function AdminDashboardModal({
                         </button>
                       </div>
                     </div>
-                    {gePaid && (
-                      <div className="flex items-center gap-2 pt-1">
-                        <label className="text-xs font-medium text-slate-600 shrink-0">
-                          {lang === 'ar' ? 'السعر (ج.م):' : 'Price (EGP):'}
-                        </label>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {gePaid && (
+                        <div className="flex items-center gap-2">
+                          <label className="text-xs font-medium text-slate-600 shrink-0">
+                            {lang === 'ar' ? 'السعر (ج.م):' : 'Price (EGP):'}
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={100000}
+                            value={gePrice}
+                            onChange={(e) => setGePrice(Number(e.target.value))}
+                            className="w-24 px-2.5 py-1 text-xs bg-white border border-slate-300 rounded-lg font-mono-num"
+                          />
+                        </div>
+                      )}
+                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-900 bg-sky-50 border border-dashed border-sky-300 rounded-lg cursor-pointer hover:bg-sky-100">
+                        <ImagePlus className="w-3.5 h-3.5 shrink-0" />
+                        <span>{lang === 'ar' ? 'غلاف' : 'Cover'}</span>
                         <input
-                          type="number"
-                          min={1}
-                          max={100000}
-                          value={gePrice}
-                          onChange={(e) => setGePrice(Number(e.target.value))}
-                          className="w-28 px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg font-mono-num"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          onChange={(e) => {
+                            handleGermanCoverUpload(e.target.files?.[0]);
+                            e.currentTarget.value = '';
+                          }}
                         />
-                      </div>
-                    )}
+                      </label>
+                    </div>
                   </div>
 
+                  {/* Document PDF Upload / Google Drive Link */}
                   <label className="flex items-center gap-2 px-3 py-2 text-xs bg-white border border-dashed border-slate-300 rounded-lg cursor-pointer hover:bg-slate-50">
                     <Upload className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                     <span className="truncate">
-                      {geFileName || (lang === 'ar' ? 'رفع ملف PDF للمذكرة (حتى 650 كيلوبايت)' : 'Attach PDF (up to 650KB)')}
+                      {geFileName || (lang === 'ar' ? 'رفع ملف PDF للمحادثات (حتى 650 كيلوبايت)' : 'Attach PDF (up to 650KB)')}
                     </span>
                     <input
                       type="file"
@@ -3648,12 +4646,32 @@ export function AdminDashboardModal({
                     dir="ltr"
                     placeholder={
                       lang === 'ar'
-                        ? 'أو رابط Google Drive للملفات الكبيرة (https://drive.google.com/...)'
-                        : 'Or Google Drive link (https://...)'
+                        ? 'أو رابط Google Drive لملف الـ PDF الكبير (https://drive.google.com/...)'
+                        : 'Or Google Drive PDF link (https://...)'
                     }
                     value={geExternalUrl}
                     onChange={(e) => setGeExternalUrl(e.target.value)}
                     className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg font-mono-num"
+                  />
+
+                  {/* Bulk PDF / Text Question Bank Importer for Conversations */}
+                  <NovelQuizBankImporter
+                    lang={lang}
+                    headingAr="بنك أسئلة وامتحان المحادثات (PDF أو نص)"
+                    headingEn="Conversations Question Bank & Exam (PDF / Text)"
+                    workTitle={geTitleAr || geTitleEn}
+                    gradeLabel={
+                      geLanguage === 'it'
+                        ? 'Italian Conversations & Vocabulary'
+                        : geLanguage === 'tr'
+                        ? 'Turkish Conversations & Vocabulary'
+                        : 'German Conversations & Vocabulary'
+                    }
+                    allowAudioText={true}
+                    externalUrl={geExternalUrl}
+                    questions={geQuizQuestions}
+                    onChange={setGeQuizQuestions}
+                    onStatusMessage={setFeedback}
                   />
 
                   <button
@@ -3663,16 +4681,18 @@ export function AdminDashboardModal({
                   >
                     {editingGermanId
                       ? lang === 'ar'
-                        ? 'حفظ التعديلات'
+                        ? 'حفظ تعديلات المحادثة والـ MP3'
                         : 'Save Changes'
                       : lang === 'ar'
-                      ? 'نشر مذكرة الألماني'
-                      : 'Publish Booklet'}
+                      ? 'نشر المحادثات والـ MP3 في الموقع'
+                      : 'Publish Booklet + MP3'}
                   </button>
                 </form>
 
-                <div className="lg:col-span-7 divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden max-h-[640px] overflow-y-auto">
-                  {germanBooklets.map((booklet) => (
+                <div className="lg:col-span-7 divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden max-h-[720px] overflow-y-auto">
+                  {germanBooklets.map((booklet) => {
+                    const geQuizCount = parseSimpleQuizJson(booklet.quizJson).length;
+                    return (
                     <div
                       key={booklet.id}
                       className="p-3.5 flex items-center justify-between gap-3 bg-white"
@@ -3686,7 +4706,7 @@ export function AdminDashboardModal({
                           />
                         ) : (
                           <div className="w-12 h-14 rounded-lg bg-slate-900 text-amber-300 flex items-center justify-center text-[10px] font-bold shrink-0">
-                            DE-AR
+                            {(booklet.language || 'de').toUpperCase()}-AR
                           </div>
                         )}
                         <div className="min-w-0 space-y-1">
@@ -3694,7 +4714,8 @@ export function AdminDashboardModal({
                             {lang === 'ar' ? booklet.titleAr : booklet.titleEn}
                           </p>
                           <p className="text-xs text-slate-500">
-                            {booklet.levelLabel} · {lang === 'ar' ? booklet.topicAr : booklet.topicEn} ·{' '}
+                            {(booklet.language || 'de').toUpperCase()} · {booklet.levelLabel} ·{' '}
+                            {booklet.audioDataUrl || booklet.audioExternalUrl ? 'MP3 ✓ · ' : ''}
                             <span
                               className={
                                 booklet.isPaid && booklet.priceEgp > 0
@@ -3708,6 +4729,11 @@ export function AdminDashboardModal({
                                 ? 'مجاني'
                                 : 'Free'}
                             </span>
+                            {geQuizCount > 0 && (
+                              <span className="ms-2 font-bold text-indigo-700">
+                                · {lang === 'ar' ? `امتحان (${geQuizCount} سؤال)` : `Exam (${geQuizCount} Qs)`}
+                              </span>
+                            )}
                           </p>
                         </div>
                       </div>
@@ -3736,7 +4762,8 @@ export function AdminDashboardModal({
                         </button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -4403,6 +5430,60 @@ export function AdminDashboardModal({
                   </div>
                 </div>
 
+                {/* IELTS Pricing Controls */}
+                <div className="bg-slate-100 border border-slate-300 rounded-xl p-4 space-y-3">
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900">
+                      {lang === 'ar'
+                        ? 'أسعار قسم اختبارات وتدريبات IELTS (ج.م)'
+                        : 'IELTS Mock Exams & Pass Pricing (EGP)'}
+                    </h4>
+                    <p className="text-[11px] text-slate-600">
+                      {lang === 'ar'
+                        ? 'الاختبار الأول والتدريبات مجانية دائماً؛ هنا تتحكمي في سعر الاختبار الفردي وباقات الشهر و3 أشهر.'
+                        : 'Mock Test #1 & Drills are always free; set prices for single paid mocks, 30-day & 90-day passes.'}
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        {lang === 'ar' ? 'سعر الاختبار الفردي' : 'Single Mock Exam'}
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={ieltsMockPrice}
+                        onChange={(e) => setIeltsMockPrice(Math.max(0, Number(e.target.value) || 0))}
+                        className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg font-mono-num"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        {lang === 'ar' ? 'سعر باقة 30 يوم (شهر)' : '30-Day Monthly Pass'}
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={ieltsMonthlyPrice}
+                        onChange={(e) => setIeltsMonthlyPrice(Math.max(0, Number(e.target.value) || 0))}
+                        className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg font-mono-num"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        {lang === 'ar' ? 'سعر باقة 90 يوم (3 شهور)' : '90-Day Intensive Pass'}
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={ieltsQuarterlyPrice}
+                        onChange={(e) => setIeltsQuarterlyPrice(Math.max(0, Number(e.target.value) || 0))}
+                        className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg font-mono-num"
+                      />
+                    </div>
+                  </div>
+                </div>
+
                 {/* All English Stories Bundle Offer Price & Toggle */}
                 <div className="bg-sky-50/70 border border-sky-200 rounded-xl p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -4438,6 +5519,46 @@ export function AdminDashboardModal({
                       max={100000}
                       value={storiesBundlePrice}
                       onChange={(e) => setStoriesBundlePrice(Math.max(0, Number(e.target.value) || 0))}
+                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg font-mono-num"
+                    />
+                  </div>
+                </div>
+
+                {/* English Literature & Shakespeare Bundle Offer Price & Toggle */}
+                <div className="bg-indigo-50/70 border border-indigo-200 rounded-xl p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-xs font-bold text-indigo-950">
+                        {lang === 'ar'
+                          ? 'باقة الأدب الإنجليزي ومسرحيات شكسبير كاملة'
+                          : 'Complete English Literature & Shakespeare Bundle'}
+                      </h4>
+                      <p className="text-[11px] text-indigo-900/80">
+                        {lang === 'ar'
+                          ? 'تفتح جميع الروايات والمسرحيات المبسّطة والـ PDF دفعة واحدة بهذا السعر التوفيري.'
+                          : 'Unlocks all simplified Shakespeare plays and English literature PDFs in one bundle.'}
+                      </p>
+                    </div>
+                    <label className="inline-flex items-center gap-2 text-xs font-bold text-indigo-950 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={literatureBundleEnabled}
+                        onChange={(e) => setLiteratureBundleEnabled(e.target.checked)}
+                        className="rounded border-indigo-400 text-indigo-900"
+                      />
+                      <span>{lang === 'ar' ? 'تفعيل باقة الأدب' : 'Enable Literature Bundle'}</span>
+                    </label>
+                  </div>
+                  <div className="max-w-xs">
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                      {lang === 'ar' ? 'سعر باقة الأدب كاملة (ج.م)' : 'Literature Bundle Price (EGP)'}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100000}
+                      value={literatureBundlePrice}
+                      onChange={(e) => setLiteratureBundlePrice(Math.max(0, Number(e.target.value) || 0))}
                       className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg font-mono-num"
                     />
                   </div>
@@ -5545,6 +6666,18 @@ export function AdminDashboardModal({
                           ? `★ عرض كل القصص معاً (${settings.storiesBundlePriceEgp ?? 300} ج.م)`
                           : `★ All Stories Bundle (${settings.storiesBundlePriceEgp ?? 300} EGP)`}
                       </option>
+                      <option value="ielts_all:all_ielts">
+                        {lang === 'ar'
+                          ? `★ باقة IELTS الشاملة (${settings.ieltsMonthlyPriceEgp ?? 175} ج.م)`
+                          : `★ IELTS All-Access Mock Pass (${settings.ieltsMonthlyPriceEgp ?? 175} EGP)`}
+                      </option>
+                      {ieltsTests
+                        .filter((it) => it.isPaid)
+                        .map((it) => (
+                          <option key={it.id} value={`ielts_test:${it.id}`}>
+                            [IELTS #{it.testNumber}] {lang === 'ar' ? it.titleAr : it.titleEn}
+                          </option>
+                        ))}
                       {resources
                         .filter((r) => r.isPaid)
                         .map((r) => (
@@ -5578,8 +6711,19 @@ export function AdminDashboardModal({
                         .filter((gb) => gb.isPaid)
                         .map((gb) => (
                           <option key={gb.id} value={`german_booklet:${gb.id}`}>
-                            [{lang === 'ar' ? 'مذكرة ألماني' : 'German Booklet'}]{' '}
-                            {lang === 'ar' ? gb.titleAr : gb.titleEn}
+                            [{(gb.language || 'de').toUpperCase()}] {lang === 'ar' ? gb.titleAr : gb.titleEn}
+                          </option>
+                        ))}
+                      <option value="literature:all_literature">
+                        {lang === 'ar'
+                          ? `★ باقة الأدب الإنجليزي وشكسبير كاملة (${settings.literatureBundlePriceEgp ?? 160} ج.م)`
+                          : `★ Complete English Literature Bundle (${settings.literatureBundlePriceEgp ?? 160} EGP)`}
+                      </option>
+                      {literatureWorks
+                        .filter((w) => w.isPaid)
+                        .map((w) => (
+                          <option key={w.id} value={`literature:${w.id}`}>
+                            [{lang === 'ar' ? 'أدب' : 'Lit'}] {lang === 'ar' ? w.titleAr : w.titleEn}
                           </option>
                         ))}
                     </select>
@@ -5776,6 +6920,187 @@ export function AdminDashboardModal({
                       );
                     })
                   )}
+                </div>
+              </div>
+            )}
+
+            {tab === 'ielts' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* Left: AI Original IELTS Test Generator */}
+                <form
+                  onSubmit={handleGenerateIeltsTest}
+                  className="lg:col-span-5 bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-4"
+                >
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-bold text-slate-900 inline-flex items-center gap-2">
+                      <Wand2 className="w-4 h-4 text-sky-900" />
+                      <span>
+                        {lang === 'ar'
+                          ? 'توليد اختبار IELTS أصلي جديد بالذكاء الاصطناعي'
+                          : 'AI Original IELTS Mock Test Generator'}
+                      </span>
+                    </h3>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      {lang === 'ar'
+                        ? 'ينشئ اختباراً متكاملاً (قراءة بفقرات A-D + استماع + كتابة برسوم بيانية + تحدث + شرح عربي لكل إجابة) بدون نسخ أي محتوى محفوظ الحقوق.'
+                        : 'Generates a complete original Reading + Listening + Writing + Speaking test with evidence quotes and Arabic explanations.'}
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {lang === 'ar' ? 'نوع الاختبار' : 'IELTS Module'}
+                    </label>
+                    <select
+                      value={ieltsGenModule}
+                      onChange={(e) => setIeltsGenModule(e.target.value as IeltsModuleType)}
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                    >
+                      <option value="academic">IELTS Academic</option>
+                      <option value="general">IELTS General Training</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {lang === 'ar'
+                        ? 'موضوع الاختبار المطلوب (اختياري)'
+                        : 'Test Topic / Theme (optional)'}
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={160}
+                      value={ieltsGenTheme}
+                      onChange={(e) => setIeltsGenTheme(e.target.value)}
+                      placeholder={
+                        ieltsGenModule === 'academic'
+                          ? 'e.g. Solar Desalination & Behavioral Economics'
+                          : 'e.g. Remote Work Policy & Volunteer Program'
+                      }
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {lang === 'ar' ? 'سعر الاختبار الفردي (ج.م — 0 للمجاني)' : 'Single Test Price (EGP)'}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={2000}
+                      value={ieltsGenPrice}
+                      onChange={(e) => setIeltsGenPrice(Math.max(0, Number(e.target.value) || 0))}
+                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg font-mono-num"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={ieltsGenerating || busy}
+                    className="w-full py-2.5 text-xs font-bold text-white bg-sky-900 rounded-lg hover:bg-sky-800 disabled:opacity-60 inline-flex items-center justify-center gap-2"
+                  >
+                    <Wand2 className="w-4 h-4" />
+                    <span>
+                      {ieltsGenerating
+                        ? lang === 'ar'
+                          ? 'جاري تأليف الاختبار الكامل (20-35 ثانية)...'
+                          : 'Generating Original Test...'
+                        : lang === 'ar'
+                        ? 'توليد مسودة اختبار جديد بالذكاء الاصطناعي'
+                        : 'Generate New IELTS Mock Draft'}
+                    </span>
+                  </button>
+
+                  {ieltsDraft && (
+                    <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-4 space-y-2.5">
+                      <p className="text-xs font-extrabold text-emerald-950">
+                        {lang === 'ar' ? 'مسودة جاهزة للنشر:' : 'Draft Ready to Publish:'}{' '}
+                        {lang === 'ar' ? ieltsDraft.titleAr : ieltsDraft.titleEn}
+                      </p>
+                      <p className="text-[11px] text-emerald-900 font-mono-num">
+                        {ieltsDraft.readingSections.length} Reading ·{' '}
+                        {ieltsDraft.listeningParts.length} Listening ·{' '}
+                        {ieltsDraft.writingTasks.length} Writing ·{' '}
+                        {ieltsDraft.speakingParts.length} Speaking
+                      </p>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={handlePublishIeltsDraft}
+                        className="w-full py-2 text-xs font-bold text-white bg-emerald-700 rounded-lg hover:bg-emerald-600"
+                      >
+                        {lang === 'ar' ? 'نشر الاختبار في المنصة فوراً' : 'Publish to IELTS Hub'}
+                      </button>
+                    </div>
+                  )}
+                </form>
+
+                {/* Right: Existing Tests List */}
+                <div className="lg:col-span-7 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-slate-900">
+                      {lang === 'ar'
+                        ? `الاختبارات المنشورة والجاهزة (${ieltsTests.length})`
+                        : `Available IELTS Mock Tests (${ieltsTests.length})`}
+                    </h3>
+                    <span className="text-xs text-slate-500 font-mono-num">
+                      {ieltsTests.filter((x) => !x.isPaid || x.priceEgp <= 0).length}{' '}
+                      {lang === 'ar' ? 'مجاني' : 'Free'} ·{' '}
+                      {ieltsTests.filter((x) => x.isPaid && x.priceEgp > 0).length}{' '}
+                      {lang === 'ar' ? 'مدفوع' : 'Paid'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5 max-h-[540px] overflow-y-auto">
+                    {ieltsTests.map((it) => (
+                      <div
+                        key={it.id}
+                        className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                            <span className="font-mono-num font-bold text-sky-900">
+                              #{it.testNumber}
+                            </span>
+                            <span>{it.moduleType === 'academic' ? 'Academic' : 'General'}</span>
+                            <span>·</span>
+                            <span className={it.isPaid ? 'font-bold text-amber-700' : 'font-bold text-emerald-700'}>
+                              {it.isPaid ? `${it.priceEgp} EGP` : lang === 'ar' ? 'مجاني' : 'Free'}
+                            </span>
+                          </div>
+                          <p className="text-sm font-bold text-slate-900 truncate">
+                            {lang === 'ar' ? it.titleAr : it.titleEn}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleToggleIeltsPaid(it)}
+                            className="px-3 py-1.5 text-xs font-semibold bg-slate-100 text-slate-800 rounded-lg hover:bg-slate-200"
+                          >
+                            {it.isPaid
+                              ? lang === 'ar'
+                                ? 'تحويل لمجاني'
+                                : 'Make Free'
+                              : lang === 'ar'
+                              ? 'تحويل لمدفوع'
+                              : 'Make Paid'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleDeleteIeltsTest(it)}
+                            className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}

@@ -21,6 +21,7 @@ import {
   HUB_TEACHER_IMAGE,
   STORY_COVER_1,
 } from '../data/starterCatalog';
+import { IELTS_HERO_IMAGE } from '../data/ieltsCatalog';
 
 interface PortalHomeHubProps {
   lang: Lang;
@@ -37,9 +38,11 @@ interface PortalHomeHubProps {
     packs: number;
     papers: number;
     stories: number;
+    literatureWorks: number;
     germanBooklets: number;
     questionBank: number;
     courses: number;
+    ieltsTests: number;
   };
 }
 
@@ -129,22 +132,22 @@ export function PortalHomeHub({
       image: STORY_COVER_1,
       imageAlt:
         lang === 'ar'
-          ? 'مكتبة القصص المصوّرة ومذكرات الألماني'
-          : 'Illustrated storybooks and German conversation library',
+          ? 'مكتبة القصص والأدب الإنجليزي ومحادثات الإيطالي والألماني والتركي بالـ MP3'
+          : 'Illustrated stories, Shakespeare literature PDFs, and Italian/German/Turkish MP3 hub',
       metaLine:
         lang === 'ar'
-          ? `${counts.stories} قصص مصوّرة · ${counts.germanBooklets} مذكرات ألماني-عربي`
-          : `${counts.stories} Stories · ${counts.germanBooklets} German-Arabic Booklets`,
+          ? `${counts.stories} قصص · ${counts.literatureWorks} أدب وشكسبير PDF · ${counts.germanBooklets} إيطالي/ألماني/تركي MP3`
+          : `${counts.stories} Stories · ${counts.literatureWorks} Lit PDFs · ${counts.germanBooklets} IT/DE/TR MP3`,
       title:
         lang === 'ar'
-          ? 'مكتبة القصص (عربي وإنجليزي) ومذكرات الألماني'
-          : 'Illustrated Stories (AR & EN) & German Booklets',
+          ? 'القصص والأدب الإنجليزي ومحادثات اللغات (MP3)'
+          : 'Stories, Shakespeare Literature & Languages (MP3)',
       description:
         lang === 'ar'
-          ? 'قصص عربية وإنجليزية ممتعة بمقتطف مجاني للطفل، مع مذكرات محادثات ألمانية يومية مترجمة للعربي مع سماع النطق الألماني مجاناً.'
-          : 'Leveled Arabic & English stories with free previews, plus German-to-Arabic daily conversation booklets with live voice playback.',
+          ? 'قصص مصورة، وروايات شكسبير مبسّطة بمقدمة عربي وقاموس واختبارات سابقة PDF، مع محادثات الإيطالي (20+20) والألماني والتركي بالـ MP3 وكويزات تفاعلية.'
+          : 'Illustrated stories, simplified Shakespeare PDFs with Arabic intros & past-exam quizzes, plus Italian (20+20), German & Turkish conversations with MP3 audio.',
       ctaLabel:
-        lang === 'ar' ? 'تصفّح القصص ومذكرات الألماني' : 'Open Stories & German Hub',
+        lang === 'ar' ? 'تصفّح القصص والأدب واللغات' : 'Open Stories, Lit & Languages',
       cardTint: 'border-amber-200/90 hover:border-amber-400',
       ctaStyle:
         'bg-amber-600 hover:bg-amber-500 text-white shadow-[0_4px_0_0_#92400e]',
@@ -392,6 +395,70 @@ export function PortalHomeHub({
             })}
           </div>
 
+          {/* Dedicated Flagship IELTS Practice & Assessment Portal Banner */}
+          <article className="bg-white rounded-3xl border-2 border-slate-200 hover:border-sky-400 overflow-hidden grid grid-cols-1 lg:grid-cols-12 shadow-sm hover:shadow-md transition-all">
+            <div
+              onClick={() => onNavigateView('ielts')}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onNavigateView('ielts');
+                }
+              }}
+              className="lg:col-span-5 aspect-[16/10] lg:aspect-auto bg-slate-100 overflow-hidden cursor-pointer group"
+            >
+              <img
+                src={IELTS_HERO_IMAGE}
+                alt={
+                  lang === 'ar'
+                    ? 'طلاب جامعيون يتدربون على اختبارات أيلتس الأكاديمية والعامة'
+                    : 'University learners practicing IELTS Academic and General mock exams'
+                }
+                className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+              />
+            </div>
+
+            <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-5">
+              <div className="space-y-2.5">
+                <div className="min-w-0 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
+                  <GraduationCap className="w-4 h-4 text-sky-900 shrink-0" />
+                  <span className="font-mono-num">
+                    {lang === 'ar'
+                      ? `${counts.ieltsTests} اختبارات محاكاة أصلية · 5 تدريبات ذكية · تقرير أداء PDF وتصحيح AI`
+                      : `${counts.ieltsTests} Full Mock Exams · 5 Skill Drills · PDF Band Reports & AI Examiners`}
+                  </span>
+                </div>
+
+                <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 leading-snug">
+                  {lang === 'ar'
+                    ? 'مركز اختبارات وتدريبات IELTS (الأكاديمي والعام)'
+                    : 'IELTS Simulation, Targeted Drills & Diagnostic Coaching Hub'}
+                </h3>
+
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  {lang === 'ar'
+                    ? 'محاكاة كاملة للقراءة والاستماع باللكنات الإنجليزية والكتابة بالرسوم البيانية والتحدث بالمايك، مع تقرير أخطاء يظهر الإجابة الصحيحة والدليل من النص وخطة تحسين مجانية للاختبار الأول.'
+                    : 'Complete Academic & General simulations for Reading, Listening, Writing charts, and Speaking mic practice with mistake-by-mistake evidence coaching.'}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => onNavigateView('ielts')}
+                  className="min-h-[46px] py-3 px-6 rounded-2xl text-sm sm:text-base font-extrabold inline-flex items-center justify-center gap-2 bg-sky-900 hover:bg-sky-800 text-white shadow-[0_4px_0_0_#0c4a6e] active:translate-y-[2px] active:shadow-none transition-all"
+                >
+                  <span>
+                    {lang === 'ar' ? 'ابدأ اختبار IELTS المجاني وتدرب الآن' : 'Open IELTS Hub & Start Free Mock'}
+                  </span>
+                  <ArrowIcon className="w-5 h-5 shrink-0" />
+                </button>
+              </div>
+            </div>
+          </article>
+
           {/* Fast Direct Shortcuts to Key Sub-Sections */}
           <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
@@ -410,7 +477,23 @@ export function PortalHomeHub({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-4">
+              <button
+                type="button"
+                onClick={() => onNavigateSection('ielts-hub')}
+                className="min-w-0 p-3 sm:p-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-start transition-colors flex items-center justify-between gap-2 group"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-bold text-white truncate">
+                    {lang === 'ar' ? 'اختبارات IELTS' : 'IELTS Hub'}
+                  </p>
+                  <p className="text-[11px] text-amber-300 truncate">
+                    {lang === 'ar' ? 'محاكاة + تقارير' : 'Mocks & reports'}
+                  </p>
+                </div>
+                <ArrowIcon className="w-4 h-4 text-amber-300 shrink-0" />
+              </button>
+
               <button
                 type="button"
                 onClick={() => onNavigateSection('worksheet-library')}
@@ -429,15 +512,31 @@ export function PortalHomeHub({
 
               <button
                 type="button"
+                onClick={() => onNavigateSection('english-literature')}
+                className="min-w-0 p-3 sm:p-3.5 rounded-2xl bg-indigo-50/70 hover:bg-indigo-100/80 border border-indigo-200/80 text-start transition-colors flex items-center justify-between gap-2 group"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                    {lang === 'ar' ? 'أدب شكسبير PDF' : 'Shakespeare Lit'}
+                  </p>
+                  <p className="text-[11px] text-slate-600 truncate">
+                    {lang === 'ar' ? 'مقدمة + قاموس + كويز' : 'Intro, glossary & quiz'}
+                  </p>
+                </div>
+                <ArrowIcon className="w-4 h-4 text-indigo-800 shrink-0" />
+              </button>
+
+              <button
+                type="button"
                 onClick={() => onNavigateSection('german-booklets')}
                 className="min-w-0 p-3 sm:p-3.5 rounded-2xl bg-amber-50/70 hover:bg-amber-100/80 border border-amber-200/80 text-start transition-colors flex items-center justify-between gap-2 group"
               >
                 <div className="min-w-0">
                   <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                    {lang === 'ar' ? 'محادثات الألماني' : 'German Booklets'}
+                    {lang === 'ar' ? 'إيطالي وألماني وتركي' : 'IT / DE / TR MP3'}
                   </p>
                   <p className="text-[11px] text-slate-600 truncate">
-                    {lang === 'ar' ? 'مترجمة عربي بالصوت' : 'DE-AR + audio'}
+                    {lang === 'ar' ? 'محادثات + MP3 + كويز' : 'Audio & quizzes'}
                   </p>
                 </div>
                 <ArrowIcon className="w-4 h-4 text-amber-800 shrink-0" />

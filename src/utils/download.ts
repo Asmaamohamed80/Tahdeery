@@ -1,5 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
-import { trackAnalyticsEvent } from './analyticsAndUnlock';
+import { formatPdfWatermarkLine, trackAnalyticsEvent } from './analyticsAndUnlock';
+import { isPdfMagicBytes, stampWatermarkOnPdfBytes } from './pdfWatermark';
+import { emitDownloadProgress, ensureStudentWatermarkIdentity } from './watermarkPrompt';
 import type { Lang } from '../types';
 
 export function extractGoogleDriveFileId(rawUrl: string): string | null {
@@ -125,6 +127,7 @@ async function generateMultiPageA4PdfBlob(options: {
   bodyText: string;
   brandHeader: string;
   logoDataUrl?: string;
+  watermarkText?: string;
 }): Promise<Blob> {
   const pageWidthPx = 1240;
   const pageHeightPx = 1754;
@@ -318,6 +321,26 @@ async function generateMultiPageA4PdfBlob(options: {
       pageHeightPx - 44
     );
 
+    // Optional single faint centered watermark per page (comfortable & readable)
+    if (options.watermarkText && options.watermarkText.trim()) {
+      const wmText = options.watermarkText.trim();
+      ctx.save();
+      ctx.translate(pageWidthPx / 2, pageHeightPx / 2);
+      ctx.rotate((-26 * Math.PI) / 180);
+      let wmFontSize = 36;
+      ctx.font = `700 ${wmFontSize}px ${fontStack}`;
+      const maxWmWidth = pageWidthPx * 0.78;
+      while (wmFontSize > 20 && ctx.measureText(wmText).width > maxWmWidth) {
+        wmFontSize -= 2;
+        ctx.font = `700 ${wmFontSize}px ${fontStack}`;
+      }
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.11)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(wmText, 0, 0);
+      ctx.restore();
+    }
+
     const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.9);
     const jpegBytes = await fetch(jpegDataUrl).then((r) => r.arrayBuffer());
     const embeddedImg = await pdfDoc.embedJpg(jpegBytes);
@@ -345,6 +368,7 @@ export async function downloadTextOrHtmlFile(options: {
   externalUrl?: string;
   brandHeader?: string;
   logoDataUrl?: string;
+  watermarkMode?: 'student' | 'none';
   analyticsSection?: string;
   analyticsItemId?: string;
   analyticsLang?: Lang;
@@ -358,10 +382,32 @@ export async function downloadTextOrHtmlFile(options: {
     externalUrl,
     brandHeader,
     logoDataUrl,
+    watermarkMode = 'student',
     analyticsSection = 'downloads',
     analyticsItemId,
     analyticsLang = 'ar',
   } = options;
+
+  const resolvedBrand = (brandHeader || 'LinguaCraft English Academy').trim();
+  const trimmedExt = (externalUrl || '').trim();
+  const driveId = trimmedExt.startsWith('https://') ? extractGoogleDriveFileId(trimmedExt) : null;
+  const isPdfDataUrl = Boolean(fileDataUrl && fileDataUrl.startsWith('data:application/pdf'));
+  const isGeneratedA4Pdf = !trimmedExt && !(fileDataUrl && fileDataUrl.startsWith('data:'));
+  const isPdfDownload = Boolean(driveId) || isPdfDataUrl || isGeneratedA4Pdf;
+
+  let watermarkText = '';
+  if (watermarkMode !== 'none' && isPdfDownload) {
+    const identity = await ensureStudentWatermarkIdentity({
+      lang: analyticsLang,
+      itemTitle: title || fileName || 'PDF',
+      brandHeader: resolvedBrand,
+    });
+    if (!identity) {
+      // User closed/cancelled the personalization modal
+      return;
+    }
+    watermarkText = formatPdfWatermarkLine(resolvedBrand, identity);
+  }
 
   void trackAnalyticsEvent({
     eventType: 'file_download',
@@ -383,17 +429,52 @@ export async function downloadTextOrHtmlFile(options: {
     }
   };
 
-  if (externalUrl && externalUrl.trim().startsWith('https://')) {
-    const driveId = extractGoogleDriveFileId(externalUrl);
+  if (trimmedExt.startsWith('https://')) {
     if (driveId) {
       const targetName = ensurePdfFileName(fileName, title);
       const proxyUrl = `/api/download-drive?id=${encodeURIComponent(driveId)}&name=${encodeURIComponent(targetName)}`;
+
+      if (watermarkText) {
+        emitDownloadProgress(
+          true,
+          analyticsLang === 'ar'
+            ? 'جاري إضافة علامتك المائية وتجهيز ملف الـ PDF...'
+            : 'Personalizing your PDF copy with watermark...'
+        );
+        try {
+          const resp = await fetch(proxyUrl);
+          const ct = (resp.headers.get('content-type') || '').toLowerCase();
+          if (resp.ok && (ct.includes('pdf') || ct.includes('octet-stream'))) {
+            const arr = await resp.arrayBuffer();
+            if (isPdfMagicBytes(arr)) {
+              try {
+                const stamped = await stampWatermarkOnPdfBytes(arr, watermarkText);
+                const copy = new Uint8Array(stamped.byteLength);
+                copy.set(stamped);
+                const stampedBlob = new Blob([copy], { type: 'application/pdf' });
+                triggerDownload(URL.createObjectURL(stampedBlob), targetName, true);
+                return;
+              } catch {
+                // If an encrypted PDF resists modification, still deliver the original file
+                const rawBlob = new Blob([arr], { type: 'application/pdf' });
+                triggerDownload(URL.createObjectURL(rawBlob), targetName, true);
+                return;
+              }
+            }
+          }
+        } catch {
+          // Fall back to direct proxy download if CORS redirect or network retry needed
+        } finally {
+          emitDownloadProgress(false);
+        }
+      }
+
       triggerDownload(proxyUrl, targetName);
       return;
     }
 
     const link = document.createElement('a');
-    link.href = normalizeExternalDownloadUrl(externalUrl);
+    link.href = normalizeExternalDownloadUrl(trimmedExt);
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     document.body.appendChild(link);
@@ -443,7 +524,7 @@ export async function downloadTextOrHtmlFile(options: {
           ctx.font = `bold ${Math.max(14, Math.round(headerHeight * 0.34))}px "Segoe UI", Arial, sans-serif`;
           ctx.textBaseline = 'middle';
           ctx.fillText(
-            brandHeader || 'LinguaCraft English Academy',
+            resolvedBrand,
             pad * 2.5 + drawW,
             headerHeight / 2
           );
@@ -461,13 +542,36 @@ export async function downloadTextOrHtmlFile(options: {
       return;
     }
 
-    // Convert base64 data URI (especially PDFs) to Blob URL for reliable mobile + desktop download
+    // Convert base64 data URI (especially PDFs) to Blob URL and stamp faint watermark if enabled
     const isPdf = fileDataUrl.startsWith('data:application/pdf');
     const resolvedName = isPdf
       ? ensurePdfFileName(fileName, title)
       : fileName || 'document';
     const blob = dataUrlToBlob(fileDataUrl);
     if (blob) {
+      if (isPdf && watermarkText) {
+        emitDownloadProgress(
+          true,
+          analyticsLang === 'ar'
+            ? 'جاري إضافة علامتك المائية وتجهيز ملف الـ PDF...'
+            : 'Personalizing your PDF copy...'
+        );
+        try {
+          const arr = await blob.arrayBuffer();
+          if (isPdfMagicBytes(arr)) {
+            const stamped = await stampWatermarkOnPdfBytes(arr, watermarkText);
+            const copy = new Uint8Array(stamped.byteLength);
+            copy.set(stamped);
+            const stampedBlob = new Blob([copy], { type: 'application/pdf' });
+            triggerDownload(URL.createObjectURL(stampedBlob), resolvedName, true);
+            return;
+          }
+        } catch {
+          // Graceful fallback to original PDF blob
+        } finally {
+          emitDownloadProgress(false);
+        }
+      }
       triggerDownload(URL.createObjectURL(blob), resolvedName, true);
     } else {
       triggerDownload(fileDataUrl, resolvedName);
@@ -482,8 +586,9 @@ export async function downloadTextOrHtmlFile(options: {
       title: title || 'Document',
       subtitle,
       bodyText: bodyText || '',
-      brandHeader: brandHeader || 'LinguaCraft English Academy',
+      brandHeader: resolvedBrand,
       logoDataUrl,
+      watermarkText,
     });
     triggerDownload(URL.createObjectURL(pdfBlob), pdfFileName, true);
     return;

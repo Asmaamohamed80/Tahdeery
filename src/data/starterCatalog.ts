@@ -31,6 +31,11 @@ export const DEFAULT_SETTINGS: AcademySettings = {
   termPromoSubtitleAr: 'افتح اختبارات بلا حدود + تصحيح تلقائي + تقارير درجات الطلاب لمدة ترم كامل، ويتوقف تلقائياً بانتهاء المدة.',
   termPromoSubtitleEn: 'Unlimited online student quizzes & instant analytics for a full term — auto-expires cleanly at term end.',
   termPromoDurationDays: 120,
+  ieltsMockPriceEgp: 60,
+  ieltsMonthlyPriceEgp: 175,
+  ieltsQuarterlyPriceEgp: 320,
+  literatureBundleEnabled: true,
+  literatureBundlePriceEgp: 160,
   seeded: false,
 };
 

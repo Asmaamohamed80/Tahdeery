@@ -184,6 +184,7 @@ ${homework}`;
         teacherName ||
         'Teacher Lesson Preparation',
       logoDataUrl: settings?.logoDataUrl,
+      watermarkMode: 'none',
     });
   };
 

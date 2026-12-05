@@ -120,6 +120,7 @@ export function SharedPrepViewer({ prepId, lang, settings, onBackHome }: SharedP
                         (lang === 'ar' ? settings?.academyNameAr : settings?.academyNameEn) ||
                         prep.teacherName,
                       logoDataUrl: settings?.logoDataUrl,
+                      watermarkMode: 'none',
                     })
                   }
                   className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-slate-100 text-slate-900 border border-slate-200 rounded-lg hover:bg-slate-200"

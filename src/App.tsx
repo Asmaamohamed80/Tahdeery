@@ -4,6 +4,7 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  ClipboardCheck,
   Download,
   FileText,
   GraduationCap,
@@ -53,6 +54,11 @@ import {
   STUDENT_AWARD_IMAGE,
   STUDENT_TABLET_IMAGE,
 } from './data/starterCatalog';
+import { STARTER_IELTS_TESTS } from './data/ieltsCatalog';
+import {
+  STARTER_LITERATURE_WORKS,
+  STARTER_MULTILINGUAL_BOOKLETS,
+} from './data/starterLiteratureAndLanguages';
 import {
   GRADES,
   type AcademySettings,
@@ -61,7 +67,9 @@ import {
   type AnalyticsEvent,
   type GermanConversationBooklet,
   type GradeResource,
+  type IeltsTest,
   type Lang,
+  type LiteratureWork,
   type NewsItem,
   type OfficialPaper,
   type OrderRecord,
@@ -78,12 +86,15 @@ import {
 } from './types';
 import { t } from './i18n';
 import { downloadTextOrHtmlFile } from './utils/download';
+import { parseSimpleQuizJson } from './utils/audioAndQuizHelper';
 import {
   getRemainingDays,
+  getSavedStudentIdentity,
   getUnlockedState,
   isItemUnlocked,
   isStoriesBundleUnlocked,
   redeemActivationCode,
+  saveStudentIdentity,
   trackAnalyticsEvent,
   trackSessionVisitOnce,
   type UnlockedState,
@@ -92,6 +103,8 @@ import { Header, type AppView } from './components/Header';
 import { PortalHomeHub } from './components/PortalHomeHub';
 import { PaymentModal } from './components/PaymentModal';
 import { InteractiveQuizModal } from './components/InteractiveQuizModal';
+import { SimpleInteractiveQuizModal } from './components/SimpleInteractiveQuizModal';
+import { StudentWatermarkModal } from './components/StudentWatermarkModal';
 import { CertificateStudio } from './components/CertificateStudio';
 import { TeacherPrepStudio } from './components/TeacherPrepStudio';
 import { SharedPrepViewer } from './components/SharedPrepViewer';
@@ -103,7 +116,9 @@ import { IqChallengeSection } from './components/IqChallengeSection';
 import { KidsCodingGameSection } from './components/KidsCodingGameSection';
 import { EnglishGamesSection } from './components/EnglishGamesSection';
 import { DecisionLabSection } from './components/DecisionLabSection';
+import { EnglishLiteratureSection } from './components/EnglishLiteratureSection';
 import { GermanConversationsSection } from './components/GermanConversationsSection';
+import { IeltsPortalSection } from './components/IeltsPortalSection';
 import { AboutAndContactSection } from './components/AboutAndContactSection';
 import { AdminDashboardModal, type AdminTab } from './components/AdminDashboardModal';
 
@@ -113,7 +128,9 @@ const SECTION_TO_VIEW: Record<string, AppView> = {
   'papers-news': 'curriculum',
   'classroom-gallery': 'curriculum',
   stories: 'library',
+  'english-literature': 'library',
   'german-booklets': 'library',
+  'languages-hub': 'library',
   'english-games': 'kids',
   'coding-game': 'kids',
   'iq-tests': 'kids',
@@ -122,6 +139,8 @@ const SECTION_TO_VIEW: Record<string, AppView> = {
   'teacher-studio': 'teachers',
   certificates: 'teachers',
   courses: 'teachers',
+  'ielts-hub': 'ielts',
+  'ielts-drills': 'ielts',
   about: 'home',
   contact: 'home',
   'affiliate-disclosure': 'home',
@@ -136,6 +155,7 @@ export default function App() {
   const [settings, setSettings] = useState<AcademySettings>(DEFAULT_SETTINGS);
   const [cloudResources, setCloudResources] = useState<GradeResource[]>([]);
   const [cloudStories, setCloudStories] = useState<StoryItem[]>([]);
+  const [cloudLiterature, setCloudLiterature] = useState<LiteratureWork[]>([]);
   const [cloudGermanBooklets, setCloudGermanBooklets] = useState<GermanConversationBooklet[]>([]);
   const [cloudPapers, setCloudPapers] = useState<OfficialPaper[]>([]);
   const [cloudNews, setCloudNews] = useState<NewsItem[]>([]);
@@ -143,6 +163,7 @@ export default function App() {
   const [cloudPackItems, setCloudPackItems] = useState<WorksheetPackItem[]>([]);
   const [cloudCourses, setCloudCourses] = useState<AffiliateCourse[]>([]);
   const [cloudQuestionBank, setCloudQuestionBank] = useState<QuestionBankItem[]>([]);
+  const [cloudIeltsTests, setCloudIeltsTests] = useState<IeltsTest[]>([]);
   const [myQuizzes, setMyQuizzes] = useState<TeacherQuiz[]>([]);
   const [quizAttempts, setQuizAttempts] = useState<QuizAttempt[]>([]);
   const [mySubscription, setMySubscription] = useState<TeacherSubscription | null>(null);
@@ -194,6 +215,8 @@ export default function App() {
   const [unlockedState, setUnlockedState] = useState<UnlockedState>(() => getUnlockedState());
   const [codeModalOpen, setCodeModalOpen] = useState(false);
   const [codeModalInput, setCodeModalInput] = useState('');
+  const [codeStudentName, setCodeStudentName] = useState(() => getSavedStudentIdentity().name);
+  const [codeStudentPhone, setCodeStudentPhone] = useState(() => getSavedStudentIdentity().phone);
   const [codeModalBusy, setCodeModalBusy] = useState(false);
   const [codeModalFeedback, setCodeModalFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -205,6 +228,7 @@ export default function App() {
   const [paymentIntent, setPaymentIntent] = useState<PaymentIntent | null>(null);
   const [activeQuiz, setActiveQuiz] = useState<GradeResource | null>(null);
   const [excerptStory, setExcerptStory] = useState<StoryItem | null>(null);
+  const [quizStory, setQuizStory] = useState<StoryItem | null>(null);
   const [adminOpen, setAdminOpen] = useState(false);
   const [adminInitialTab, setAdminInitialTab] = useState<AdminTab>('resources');
   const [sharedPrepId, setSharedPrepId] = useState<string | null>(() => {
@@ -307,6 +331,9 @@ export default function App() {
   const handleRedeemStandaloneCode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!codeModalInput.trim()) return;
+    if (codeStudentName.trim() || codeStudentPhone.trim()) {
+      saveStudentIdentity(codeStudentName, codeStudentPhone);
+    }
     setCodeModalBusy(true);
     setCodeModalFeedback(null);
     const res = await redeemActivationCode(codeModalInput, lang);
@@ -450,10 +477,37 @@ export default function App() {
       (err) => handleFirestoreError(err, OperationType.LIST, 'question_bank')
     );
 
+    const unsubIeltsTests = onSnapshot(
+      collection(db, 'ielts_tests'),
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<IeltsTest, 'id'>),
+        }));
+        list.sort((a, b) => (a.testNumber || 0) - (b.testNumber || 0));
+        setCloudIeltsTests(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'ielts_tests')
+    );
+
+    const unsubLiterature = onSnapshot(
+      collection(db, 'literature_works'),
+      (snap) => {
+        const list = snap.docs.map((d) => ({
+          id: d.id,
+          ...(d.data() as Omit<LiteratureWork, 'id'>),
+        }));
+        list.sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+        setCloudLiterature(list);
+      },
+      (err) => handleFirestoreError(err, OperationType.LIST, 'literature_works')
+    );
+
     return () => {
       unsubSettings();
       unsubResources();
       unsubStories();
+      unsubLiterature();
       unsubGermanBooklets();
       unsubPapers();
       unsubNews();
@@ -461,6 +515,7 @@ export default function App() {
       unsubPackItems();
       unsubCourses();
       unsubBank();
+      unsubIeltsTests();
     };
   }, []);
 
@@ -858,11 +913,22 @@ export default function App() {
 
   const germanBooklets: GermanConversationBooklet[] = useMemo(() => {
     const cloudIds = new Set(cloudGermanBooklets.map((b) => b.id));
-    const missingStarterBooklets = STARTER_GERMAN_BOOKLETS.filter(
-      (b) => !cloudIds.has(b.id) && !deletedStarterSet.has(b.id)
-    ).map((b) => ({ ...b, authorUid: 'starter' }));
+    const missingStarterBooklets = [
+      ...STARTER_MULTILINGUAL_BOOKLETS,
+      ...STARTER_GERMAN_BOOKLETS,
+    ]
+      .filter((b) => !cloudIds.has(b.id) && !deletedStarterSet.has(b.id))
+      .map((b) => ({ ...b, authorUid: 'starter' }));
     return [...cloudGermanBooklets, ...missingStarterBooklets];
   }, [cloudGermanBooklets, deletedStarterSet]);
+
+  const literatureWorks: LiteratureWork[] = useMemo(() => {
+    const cloudIds = new Set(cloudLiterature.map((w) => w.id));
+    const missingStarterLit = STARTER_LITERATURE_WORKS.filter(
+      (w) => !cloudIds.has(w.id) && !deletedStarterSet.has(w.id)
+    ).map((w) => ({ ...w, authorUid: 'starter' }));
+    return [...cloudLiterature, ...missingStarterLit];
+  }, [cloudLiterature, deletedStarterSet]);
 
   const papers: OfficialPaper[] = useMemo(() => {
     const cloudIds = new Set(cloudPapers.map((p) => p.id));
@@ -909,6 +975,16 @@ export default function App() {
     if (cloudQuestionBank.length > 0) return cloudQuestionBank;
     return STARTER_QUESTION_BANK.map((q) => ({ ...q, authorUid: 'starter' }));
   }, [cloudQuestionBank]);
+
+  const ieltsTests: IeltsTest[] = useMemo(() => {
+    const cloudIds = new Set(cloudIeltsTests.map((item) => item.id));
+    const missingStarter = STARTER_IELTS_TESTS.filter(
+      (item) => !cloudIds.has(item.id) && !deletedStarterSet.has(item.id)
+    ).map((item) => ({ ...item, authorUid: 'starter' }));
+    return [...cloudIeltsTests, ...missingStarter].sort(
+      (a, b) => (a.testNumber || 0) - (b.testNumber || 0)
+    );
+  }, [cloudIeltsTests, deletedStarterSet]);
 
   const visibleGrades = useMemo(() => {
     if (stageFilter === 'all') return GRADES;
@@ -1177,16 +1253,18 @@ export default function App() {
             }}
             onNavigateView={navigateToView}
             onNavigateSection={scrollToTargetSection}
-            counts={{
-              grades: GRADES.length,
-              resources: resources.length,
-              packs: packs.length,
-              papers: papers.length,
-              stories: stories.length,
-              germanBooklets: germanBooklets.length,
-              questionBank: questionBank.length,
-              courses: courses.length,
-            }}
+              counts={{
+                grades: GRADES.length,
+                resources: resources.length,
+                packs: packs.length,
+                papers: papers.length,
+                stories: stories.length,
+                literatureWorks: literatureWorks.length,
+                germanBooklets: germanBooklets.length,
+                questionBank: questionBank.length,
+                courses: courses.length,
+                ieltsTests: ieltsTests.length,
+              }}
           />
 
           <AboutAndContactSection
@@ -1218,12 +1296,16 @@ export default function App() {
                       : 'Curriculum, Foundation Packs & School Papers'
                     : activeView === 'library'
                     ? lang === 'ar'
-                      ? 'مكتبة القصص (عربي وإنجليزي) ومذكرات الألماني'
-                      : 'Stories & German-Arabic Conversation Hub'
+                      ? 'القصص والأدب الإنجليزي ومحادثات اللغات (إيطالي · ألماني · تركي)'
+                      : 'Stories, Shakespeare Literature & Languages Hub'
                     : activeView === 'kids'
                     ? lang === 'ar'
                       ? 'نادي الألعاب والذكاء والبرمجة للأطفال'
                       : 'Kids Play, Coding & IQ Adventure'
+                    : activeView === 'ielts'
+                    ? lang === 'ar'
+                      ? 'مركز اختبارات المحاكاة والتدريب الذكي IELTS'
+                      : 'IELTS Mock Exams & Diagnostic Coaching Center'
                     : lang === 'ar'
                     ? 'منصة المعلم والكويزات والشهادات والكورسات'
                     : 'Teacher Quiz Studio, AI Certificates & Courses'}
@@ -1246,8 +1328,9 @@ export default function App() {
                   ]
                 : activeView === 'library'
                 ? [
-                    { id: 'stories', ar: 'القصص المصوّرة (عربي وإنجليزي)', en: 'Stories (AR & EN)' },
-                    { id: 'german-booklets', ar: 'مذكرات محادثات الألماني', en: 'German Booklets' },
+                    { id: 'stories', ar: 'القصص المصوّرة', en: 'Illustrated Stories' },
+                    { id: 'english-literature', ar: 'الأدب وشكسبير PDF', en: 'English Literature PDF' },
+                    { id: 'german-booklets', ar: 'اللغات والمحادثات MP3', en: 'IT · DE · TR & MP3' },
                   ]
                 : activeView === 'kids'
                 ? [
@@ -1255,6 +1338,10 @@ export default function App() {
                     { id: 'coding-game', ar: 'مغامرة البرمجة', en: 'Coding Quest' },
                     { id: 'iq-tests', ar: 'اختبارات الذكاء', en: 'IQ Lab' },
                     { id: 'decision-lab', ar: 'صنّاع القرار', en: 'Decision Lab' },
+                  ]
+                : activeView === 'ielts'
+                ? [
+                    { id: 'ielts-hub', ar: 'اختبارات المحاكاة والتدريبات', en: 'Mock Exams & Drills' },
                   ]
                 : [
                     { id: 'quiz-builder', ar: 'بنك الكويزات', en: 'Quiz Bank' },
@@ -1658,6 +1745,7 @@ export default function App() {
                                     customBrand ||
                                     (lang === 'ar' ? settings.academyNameAr : settings.academyNameEn),
                                   logoDataUrl: customBrand ? undefined : settings.logoDataUrl,
+                                  watermarkMode: customBrand ? 'none' : 'student',
                                   analyticsSection: 'grades',
                                   analyticsItemId: item.id,
                                   analyticsLang: lang,
@@ -1899,6 +1987,20 @@ export default function App() {
                         <BookOpen className="w-3.5 h-3.5" />
                         <span>{labels.readExcerpt}</span>
                       </button>
+                      {parseSimpleQuizJson(story.quizJson).length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setQuizStory(story)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-indigo-900 bg-indigo-50 border border-indigo-200 rounded-xl hover:bg-indigo-100 whitespace-nowrap"
+                        >
+                          <ClipboardCheck className="w-3.5 h-3.5" />
+                          <span>
+                            {lang === 'ar'
+                              ? `امتحان الرواية (${parseSimpleQuizJson(story.quizJson).length} سؤال)`
+                              : `Novel Exam (${parseSimpleQuizJson(story.quizJson).length} Qs)`}
+                          </span>
+                        </button>
+                      )}
                       {!story.isPaid || story.priceEgp <= 0 || isItemUnlocked(unlockedState, story.id, 'story') ? (
                         <button
                           type="button"
@@ -2030,7 +2132,21 @@ export default function App() {
         </div>
       </section>
 
-      {/* Section 2C: Paid German-to-Arabic Conversation Booklets */}
+      {/* Section 2B: Simplified English Literature & Shakespeare Drama PDF + Quizzes */}
+      <EnglishLiteratureSection
+        lang={lang}
+        works={literatureWorks}
+        settings={settings}
+        unlockedState={unlockedState}
+        isAdmin={isAdmin}
+        onRequestPurchase={(intent) => setPaymentIntent(intent)}
+        onOpenAdminLiterature={() => {
+          setAdminInitialTab('literature');
+          setAdminOpen(true);
+        }}
+      />
+
+      {/* Section 2C: Multilingual Conversation Booklets (Italian, German & Turkish) + MP3 & Quizzes */}
       <GermanConversationsSection
         lang={lang}
         booklets={germanBooklets}
@@ -2102,6 +2218,26 @@ export default function App() {
           {/* Section 5E: Decision Makers & Creators Lab (Free + 3 Age Tiers + Safe Off-Screen Missions + PDF) */}
           <DecisionLabSection lang={lang} settings={settings} />
         </>
+      )}
+
+      {/* IELTS Simulation, Drills & Diagnostic Report View */}
+      {activeView === 'ielts' && (
+        <IeltsPortalSection
+          lang={lang}
+          settings={settings}
+          tests={ieltsTests}
+          unlockedState={unlockedState}
+          isAdmin={isAdmin}
+          onRequestPayment={(intent) => setPaymentIntent(intent)}
+          onOpenCodeModal={() => {
+            setCodeModalFeedback(null);
+            setCodeModalOpen(true);
+          }}
+          onOpenAdminIelts={() => {
+            setAdminInitialTab('ielts');
+            setAdminOpen(true);
+          }}
+        />
       )}
 
       {/* Section 7 (Curriculum View): Official Papers & Simple News + Classroom Showcase */}
@@ -2567,6 +2703,29 @@ export default function App() {
             </div>
 
             <form onSubmit={handleRedeemStandaloneCode} className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={codeStudentName}
+                  onChange={(e) => {
+                    setCodeStudentName(e.target.value);
+                    saveStudentIdentity(e.target.value, codeStudentPhone);
+                  }}
+                  placeholder={lang === 'ar' ? 'اسم الطالب (للعلامة المائية)' : 'Student Name (Watermark)'}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-sky-800"
+                />
+                <input
+                  type="tel"
+                  dir="ltr"
+                  value={codeStudentPhone}
+                  onChange={(e) => {
+                    setCodeStudentPhone(e.target.value);
+                    saveStudentIdentity(codeStudentName, e.target.value);
+                  }}
+                  placeholder={lang === 'ar' ? 'رقم التليفون (010...)' : 'Phone (010...)'}
+                  className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-xl focus:outline-none focus:border-sky-800"
+                />
+              </div>
               <input
                 type="text"
                 dir="ltr"
@@ -2641,13 +2800,33 @@ export default function App() {
               {excerptStory.previewExcerpt}
             </p>
             <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <button
-                type="button"
-                onClick={() => setExcerptStory(null)}
-                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200"
-              >
-                {labels.closeBtn}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExcerptStory(null)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200"
+                >
+                  {labels.closeBtn}
+                </button>
+                {parseSimpleQuizJson(excerptStory.quizJson).length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const chosen = excerptStory;
+                      setExcerptStory(null);
+                      setQuizStory(chosen);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-indigo-900 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100"
+                  >
+                    <ClipboardCheck className="w-3.5 h-3.5" />
+                    <span>
+                      {lang === 'ar'
+                        ? `دخول امتحان القصة (${parseSimpleQuizJson(excerptStory.quizJson).length} سؤال)`
+                        : `Take Story Exam (${parseSimpleQuizJson(excerptStory.quizJson).length} Qs)`}
+                    </span>
+                  </button>
+                )}
+              </div>
               {!excerptStory.isPaid || excerptStory.priceEgp <= 0 || isItemUnlocked(unlockedState, excerptStory.id, 'story') ? (
                 <button
                   type="button"
@@ -2750,6 +2929,25 @@ export default function App() {
         </div>
       )}
 
+      {/* Story / Novel Exam & Mistake Correction Modal */}
+      {quizStory && (
+        <SimpleInteractiveQuizModal
+          key={quizStory.id}
+          open={Boolean(quizStory)}
+          lang={lang}
+          title={lang === 'ar' ? quizStory.titleAr : quizStory.titleEn}
+          subtitle={
+            lang === 'ar'
+              ? 'امتحان تفاعلي بالنتيجة النهائية وتصحيح الأخطاء والإجابة الصحيحة'
+              : 'Interactive Story Exam · Final Score & Mistake Review'
+          }
+          questions={parseSimpleQuizJson(quizStory.quizJson)}
+          speechLang="en-GB"
+          defaultExamMode={true}
+          onClose={() => setQuizStory(null)}
+        />
+      )}
+
       {/* Interactive Quiz Sandbox Modal */}
       <InteractiveQuizModal
         key={activeQuiz?.id || 'closed'}
@@ -2814,8 +3012,10 @@ export default function App() {
         hasCloudCourses={cloudCourses.length > 0}
         hasCloudQuestionBank={cloudQuestionBank.length > 0}
         stories={stories}
+        literatureWorks={literatureWorks}
         germanBooklets={germanBooklets}
         papers={papers}
+        ieltsTests={ieltsTests}
         news={news}
         orders={orders}
         onClose={() => {
@@ -2831,6 +3031,13 @@ export default function App() {
         onSeedCoursesAndBank={handleSeedCoursesAndBank}
         onSeedMissingPapers={handleSeedMissingPapers}
         onStarterItemDeleted={markStarterItemDeleted}
+      />
+
+      {/* Student Watermark Identity Prompt & Download Progress Banner */}
+      <StudentWatermarkModal
+        userDisplayName={user?.displayName}
+        isAdmin={isAdmin}
+        defaultLang={lang}
       />
     </div>
   );

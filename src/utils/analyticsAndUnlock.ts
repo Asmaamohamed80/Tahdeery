@@ -10,8 +10,64 @@ export interface UnlockedState {
   allPaidExpiresAtMs?: number | null;
   storiesBundle?: boolean;
   storiesBundleExpiresAtMs?: number | null;
+  ieltsAll?: boolean;
+  ieltsAllExpiresAtMs?: number | null;
   ids: string[];
   itemExpiries?: Record<string, number>;
+}
+
+const STUDENT_WATERMARK_KEY = 'lc_student_watermark_v1';
+
+export interface StudentIdentity {
+  name: string;
+  phone: string;
+}
+
+export function getSavedStudentIdentity(): StudentIdentity {
+  if (typeof window === 'undefined') return { name: '', phone: '' };
+  try {
+    const raw = window.localStorage.getItem(STUDENT_WATERMARK_KEY);
+    if (!raw) return { name: '', phone: '' };
+    const parsed = JSON.parse(raw) as Partial<StudentIdentity>;
+    return {
+      name: typeof parsed.name === 'string' ? parsed.name.trim().slice(0, 80) : '',
+      phone: typeof parsed.phone === 'string' ? parsed.phone.trim().slice(0, 30) : '',
+    };
+  } catch {
+    return { name: '', phone: '' };
+  }
+}
+
+export function saveStudentIdentity(name: string, phone: string): StudentIdentity {
+  const clean: StudentIdentity = {
+    name: name.trim().slice(0, 80),
+    phone: phone.trim().slice(0, 30),
+  };
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(STUDENT_WATERMARK_KEY, JSON.stringify(clean));
+    } catch {
+      // Ignore storage error
+    }
+  }
+  return clean;
+}
+
+export function hasCompleteStudentIdentity(identity: StudentIdentity): boolean {
+  const digits = identity.phone.replace(/[^0-9+]/g, '');
+  return identity.name.trim().length >= 2 && digits.length >= 8;
+}
+
+export function formatPdfWatermarkLine(
+  brandName: string,
+  identity?: Partial<StudentIdentity> | null
+): string {
+  const parts = [
+    (brandName || 'LinguaCraft English Academy').trim(),
+    (identity?.name || '').trim(),
+    (identity?.phone || '').trim(),
+  ].filter(Boolean);
+  return parts.join('  •  ');
 }
 
 export function getRemainingDays(expiresAtMs?: number | null): number | null {
@@ -27,6 +83,8 @@ export function getUnlockedState(): UnlockedState {
       allPaid: false,
       storiesBundle: false,
       storiesBundleExpiresAtMs: null,
+      ieltsAll: false,
+      ieltsAllExpiresAtMs: null,
       ids: [],
       itemExpiries: {},
     };
@@ -38,6 +96,8 @@ export function getUnlockedState(): UnlockedState {
         allPaid: false,
         storiesBundle: false,
         storiesBundleExpiresAtMs: null,
+        ieltsAll: false,
+        ieltsAllExpiresAtMs: null,
         ids: [],
         itemExpiries: {},
       };
@@ -52,6 +112,10 @@ export function getUnlockedState(): UnlockedState {
       typeof parsed.storiesBundleExpiresAtMs === 'number' ? parsed.storiesBundleExpiresAtMs : null;
     const activeStoriesBundle =
       Boolean(parsed.storiesBundle) && (!rawStoriesExp || rawStoriesExp > now);
+
+    const rawIeltsExp =
+      typeof parsed.ieltsAllExpiresAtMs === 'number' ? parsed.ieltsAllExpiresAtMs : null;
+    const activeIeltsAll = Boolean(parsed.ieltsAll) && (!rawIeltsExp || rawIeltsExp > now);
 
     const rawExpiries =
       parsed.itemExpiries && typeof parsed.itemExpiries === 'object' ? parsed.itemExpiries : {};
@@ -73,6 +137,8 @@ export function getUnlockedState(): UnlockedState {
       allPaidExpiresAtMs: activeAllPaid ? rawAllExp : null,
       storiesBundle: activeStoriesBundle,
       storiesBundleExpiresAtMs: activeStoriesBundle ? rawStoriesExp : null,
+      ieltsAll: activeIeltsAll,
+      ieltsAllExpiresAtMs: activeIeltsAll ? rawIeltsExp : null,
       ids: cleanIds,
       itemExpiries: cleanExpiries,
     };
@@ -81,6 +147,8 @@ export function getUnlockedState(): UnlockedState {
       allPaid: false,
       storiesBundle: false,
       storiesBundleExpiresAtMs: null,
+      ieltsAll: false,
+      ieltsAllExpiresAtMs: null,
       ids: [],
       itemExpiries: {},
     };
@@ -101,10 +169,28 @@ export function isStoriesBundleUnlocked(state: UnlockedState): boolean {
   return false;
 }
 
+export function isIeltsPassActive(state: UnlockedState): boolean {
+  const now = Date.now();
+  if (state.allPaid && (!state.allPaidExpiresAtMs || state.allPaidExpiresAtMs > now)) {
+    return true;
+  }
+  if (state.ieltsAll && (!state.ieltsAllExpiresAtMs || state.ieltsAllExpiresAtMs > now)) {
+    return true;
+  }
+  return false;
+}
+
 export function isItemUnlocked(
   state: UnlockedState,
   itemId: string,
-  itemKind?: 'story' | 'resource' | 'pack' | 'paper' | 'german_booklet'
+  itemKind?:
+    | 'story'
+    | 'resource'
+    | 'pack'
+    | 'paper'
+    | 'german_booklet'
+    | 'literature'
+    | 'ielts_test'
 ): boolean {
   const now = Date.now();
   if (state.allPaid && (!state.allPaidExpiresAtMs || state.allPaidExpiresAtMs > now)) {
@@ -116,6 +202,17 @@ export function isItemUnlocked(
     (!state.storiesBundleExpiresAtMs || state.storiesBundleExpiresAtMs > now)
   ) {
     return true;
+  }
+  if (
+    itemKind === 'ielts_test' &&
+    state.ieltsAll &&
+    (!state.ieltsAllExpiresAtMs || state.ieltsAllExpiresAtMs > now)
+  ) {
+    return true;
+  }
+  if (itemKind === 'literature' && state.ids.includes('all_literature')) {
+    const bundleExp = state.itemExpiries?.['all_literature'];
+    if (!bundleExp || bundleExp > now) return true;
   }
   if (state.ids.includes(itemId)) {
     const exp = state.itemExpiries?.[itemId];
@@ -133,6 +230,8 @@ export function saveUnlockedEntry(
   const isAll = targetType === 'all_paid' || targetId === 'all';
   const isStoriesBundle =
     !isAll && (targetType === 'stories_bundle' || targetId === 'all_stories');
+  const isIeltsAll =
+    !isAll && (targetType === 'ielts_all' || targetId === 'all_ielts');
 
   let nextAllExp = current.allPaidExpiresAtMs ?? null;
   if (isAll) {
@@ -152,8 +251,17 @@ export function saveUnlockedEntry(
     }
   }
 
+  let nextIeltsExp = current.ieltsAllExpiresAtMs ?? null;
+  if (isIeltsAll) {
+    if (!expiresAtMs) {
+      nextIeltsExp = null;
+    } else if (!current.ieltsAll || (nextIeltsExp && expiresAtMs > nextIeltsExp)) {
+      nextIeltsExp = expiresAtMs;
+    }
+  }
+
   const nextExpiries: Record<string, number> = { ...(current.itemExpiries || {}) };
-  if (!isAll && !isStoriesBundle && targetId) {
+  if (!isAll && !isStoriesBundle && !isIeltsAll && targetId) {
     if (!expiresAtMs) {
       delete nextExpiries[targetId];
     } else {
@@ -167,8 +275,10 @@ export function saveUnlockedEntry(
     allPaidExpiresAtMs: nextAllExp,
     storiesBundle: Boolean(current.storiesBundle || isStoriesBundle),
     storiesBundleExpiresAtMs: nextStoriesExp,
+    ieltsAll: Boolean(current.ieltsAll || isIeltsAll),
+    ieltsAllExpiresAtMs: nextIeltsExp,
     ids:
-      !isAll && !isStoriesBundle && targetId && !current.ids.includes(targetId)
+      !isAll && !isStoriesBundle && !isIeltsAll && targetId && !current.ids.includes(targetId)
         ? [...current.ids, targetId]
         : current.ids,
     itemExpiries: nextExpiries,
@@ -348,4 +458,109 @@ export async function redeemActivationCode(
           : 'Could not verify code right now. Please try again.',
     };
   }
+}
+
+const IELTS_ATTEMPTS_KEY = 'lc_ielts_attempts_v1';
+const IELTS_AI_QUOTA_KEY = 'lc_ielts_ai_quota_v1';
+
+export interface IeltsAiQuotaStatus {
+  writingUsedToday: number;
+  writingLimitToday: number;
+  speakingUsedToday: number;
+  speakingLimitToday: number;
+  hasPass: boolean;
+}
+
+export function getIeltsAiQuotaStatus(state: UnlockedState): IeltsAiQuotaStatus {
+  const hasPass = isIeltsPassActive(state);
+  const writingLimitToday = hasPass ? 6 : 1;
+  const speakingLimitToday = hasPass ? 6 : 1;
+  if (typeof window === 'undefined') {
+    return {
+      writingUsedToday: 0,
+      writingLimitToday,
+      speakingUsedToday: 0,
+      speakingLimitToday,
+      hasPass,
+    };
+  }
+  try {
+    const raw = window.localStorage.getItem(IELTS_AI_QUOTA_KEY);
+    const parsed = raw
+      ? (JSON.parse(raw) as { dayKey?: string; writing?: number; speaking?: number })
+      : {};
+    const today = getTodayKey();
+    if (parsed.dayKey !== today) {
+      return {
+        writingUsedToday: 0,
+        writingLimitToday,
+        speakingUsedToday: 0,
+        speakingLimitToday,
+        hasPass,
+      };
+    }
+    return {
+      writingUsedToday: Math.max(0, Number(parsed.writing) || 0),
+      writingLimitToday,
+      speakingUsedToday: Math.max(0, Number(parsed.speaking) || 0),
+      speakingLimitToday,
+      hasPass,
+    };
+  } catch {
+    return {
+      writingUsedToday: 0,
+      writingLimitToday,
+      speakingUsedToday: 0,
+      speakingLimitToday,
+      hasPass,
+    };
+  }
+}
+
+export function consumeIeltsAiQuota(kind: 'writing' | 'speaking'): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const today = getTodayKey();
+    const raw = window.localStorage.getItem(IELTS_AI_QUOTA_KEY);
+    const parsed = raw
+      ? (JSON.parse(raw) as { dayKey?: string; writing?: number; speaking?: number })
+      : {};
+    const baseWriting = parsed.dayKey === today ? Math.max(0, Number(parsed.writing) || 0) : 0;
+    const baseSpeaking = parsed.dayKey === today ? Math.max(0, Number(parsed.speaking) || 0) : 0;
+    window.localStorage.setItem(
+      IELTS_AI_QUOTA_KEY,
+      JSON.stringify({
+        dayKey: today,
+        writing: kind === 'writing' ? baseWriting + 1 : baseWriting,
+        speaking: kind === 'speaking' ? baseSpeaking + 1 : baseSpeaking,
+      })
+    );
+  } catch {
+    // Ignore storage error
+  }
+}
+
+export function loadIeltsAttemptHistory<T>(): T[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(IELTS_ATTEMPTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveIeltsAttemptToHistory<T extends { id: string }>(report: T): T[] {
+  const prev = loadIeltsAttemptHistory<T>().filter((item) => item.id !== report.id);
+  const next = [report, ...prev].slice(0, 20);
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(IELTS_ATTEMPTS_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage error
+    }
+  }
+  return next;
 }

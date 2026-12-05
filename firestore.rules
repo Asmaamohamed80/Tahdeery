@@ -44,6 +44,8 @@ service cloud.firestore {
           'storiesBundleEnabled', 'storiesBundlePriceEgp',
           'termPromoEnabled', 'termPromoTitleAr', 'termPromoTitleEn', 'termPromoSubtitleAr',
           'termPromoSubtitleEn', 'termPromoDurationDays',
+          'ieltsMockPriceEgp', 'ieltsMonthlyPriceEgp', 'ieltsQuarterlyPriceEgp',
+          'literatureBundleEnabled', 'literatureBundlePriceEgp',
           'seeded', 'updatedAt'
         ])
         && data.academyNameEn is string && data.academyNameEn.size() >= 2 && data.academyNameEn.size() <= 100
@@ -65,6 +67,11 @@ service cloud.firestore {
         && (!data.keys().hasAny(['termPromoSubtitleAr']) || (data.termPromoSubtitleAr is string && data.termPromoSubtitleAr.size() <= 240))
         && (!data.keys().hasAny(['termPromoSubtitleEn']) || (data.termPromoSubtitleEn is string && data.termPromoSubtitleEn.size() <= 240))
         && (!data.keys().hasAny(['termPromoDurationDays']) || (data.termPromoDurationDays is number && data.termPromoDurationDays >= 1 && data.termPromoDurationDays <= 1000))
+        && (!data.keys().hasAny(['ieltsMockPriceEgp']) || (data.ieltsMockPriceEgp is number && data.ieltsMockPriceEgp >= 0 && data.ieltsMockPriceEgp <= 100000))
+        && (!data.keys().hasAny(['ieltsMonthlyPriceEgp']) || (data.ieltsMonthlyPriceEgp is number && data.ieltsMonthlyPriceEgp >= 0 && data.ieltsMonthlyPriceEgp <= 100000))
+        && (!data.keys().hasAny(['ieltsQuarterlyPriceEgp']) || (data.ieltsQuarterlyPriceEgp is number && data.ieltsQuarterlyPriceEgp >= 0 && data.ieltsQuarterlyPriceEgp <= 100000))
+        && (!data.keys().hasAny(['literatureBundleEnabled']) || data.literatureBundleEnabled is bool)
+        && (!data.keys().hasAny(['literatureBundlePriceEgp']) || (data.literatureBundlePriceEgp is number && data.literatureBundlePriceEgp >= 0 && data.literatureBundlePriceEgp <= 100000))
         && data.seeded is bool
         && data.updatedAt is timestamp;
     }
@@ -107,7 +114,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'titleEn', 'titleAr', 'levelLabel', 'summaryEn', 'summaryAr',
-          'previewExcerpt', 'coverUrl', 'isPaid', 'priceEgp', 'fileName',
+          'previewExcerpt', 'quizJson', 'coverUrl', 'isPaid', 'priceEgp', 'fileName',
           'fileDataUrl', 'externalUrl', 'authorUid', 'createdAt'
         ])
         && data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 160
@@ -116,6 +123,7 @@ service cloud.firestore {
         && data.summaryEn is string && data.summaryEn.size() <= 1000
         && data.summaryAr is string && data.summaryAr.size() <= 1000
         && data.previewExcerpt is string && data.previewExcerpt.size() <= 2000
+        && (!data.keys().hasAny(['quizJson']) || (data.quizJson is string && data.quizJson.size() <= 35000))
         && data.coverUrl is string && data.coverUrl.size() <= 120000
         && data.isPaid is bool
         && data.priceEgp is number && data.priceEgp >= 0 && data.priceEgp <= 100000
@@ -162,11 +170,13 @@ service cloud.firestore {
           'isPaid', 'priceEgp', 'authorUid', 'createdAt'
         ])
         && data.keys().hasOnly([
-          'titleEn', 'titleAr', 'levelLabel', 'topicEn', 'topicAr',
+          'language', 'titleEn', 'titleAr', 'levelLabel', 'topicEn', 'topicAr',
           'descriptionEn', 'descriptionAr', 'sampleDialogue', 'contentText',
-          'coverUrl', 'fileName', 'fileDataUrl', 'externalUrl', 'isPaid', 'priceEgp',
-          'authorUid', 'createdAt'
+          'coverUrl', 'fileName', 'fileDataUrl', 'externalUrl',
+          'audioFileName', 'audioDataUrl', 'audioExternalUrl', 'quizJson',
+          'isPaid', 'priceEgp', 'authorUid', 'createdAt'
         ])
+        && (!data.keys().hasAny(['language']) || data.language in ['de', 'it', 'tr'])
         && data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 160
         && data.titleAr is string && data.titleAr.size() >= 2 && data.titleAr.size() <= 160
         && data.levelLabel is string && data.levelLabel.size() >= 2 && data.levelLabel.size() <= 60
@@ -174,8 +184,44 @@ service cloud.firestore {
         && data.topicAr is string && data.topicAr.size() >= 2 && data.topicAr.size() <= 80
         && data.descriptionEn is string && data.descriptionEn.size() <= 1000
         && data.descriptionAr is string && data.descriptionAr.size() <= 1000
-        && data.sampleDialogue is string && data.sampleDialogue.size() <= 4000
-        && data.contentText is string && data.contentText.size() <= 25000
+        && data.sampleDialogue is string && data.sampleDialogue.size() <= 6000
+        && data.contentText is string && data.contentText.size() <= 40000
+        && (!data.keys().hasAny(['coverUrl']) || (data.coverUrl is string && data.coverUrl.size() <= 120000))
+        && (!data.keys().hasAny(['fileName']) || (data.fileName is string && data.fileName.size() <= 180))
+        && (!data.keys().hasAny(['fileDataUrl']) || (data.fileDataUrl is string && data.fileDataUrl.size() <= 920000))
+        && (!data.keys().hasAny(['externalUrl']) || (data.externalUrl is string && data.externalUrl.size() >= 8 && data.externalUrl.size() <= 500 && data.externalUrl.matches('^https://.*')))
+        && (!data.keys().hasAny(['audioFileName']) || (data.audioFileName is string && data.audioFileName.size() <= 180))
+        && (!data.keys().hasAny(['audioDataUrl']) || (data.audioDataUrl is string && data.audioDataUrl.size() <= 920000))
+        && (!data.keys().hasAny(['audioExternalUrl']) || (data.audioExternalUrl is string && data.audioExternalUrl.size() >= 8 && data.audioExternalUrl.size() <= 500 && data.audioExternalUrl.matches('^https://.*')))
+        && (!data.keys().hasAny(['quizJson']) || (data.quizJson is string && data.quizJson.size() <= 35000))
+        && data.isPaid is bool
+        && data.priceEgp is number && data.priceEgp >= 0 && data.priceEgp <= 100000
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLiteratureWork(data) {
+      return data.keys().hasAll([
+          'titleEn', 'titleAr', 'authorName', 'genre', 'levelLabel',
+          'arabicIntro', 'glossarySample', 'previewExcerpt', 'contentText',
+          'isPaid', 'priceEgp', 'authorUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'titleEn', 'titleAr', 'authorName', 'genre', 'levelLabel',
+          'arabicIntro', 'glossarySample', 'previewExcerpt', 'contentText', 'quizJson',
+          'coverUrl', 'fileName', 'fileDataUrl', 'externalUrl',
+          'isPaid', 'priceEgp', 'authorUid', 'createdAt'
+        ])
+        && data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 160
+        && data.titleAr is string && data.titleAr.size() >= 2 && data.titleAr.size() <= 160
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 100
+        && data.genre in ['drama', 'novel', 'poetry']
+        && data.levelLabel is string && data.levelLabel.size() >= 2 && data.levelLabel.size() <= 60
+        && data.arabicIntro is string && data.arabicIntro.size() <= 2500
+        && data.glossarySample is string && data.glossarySample.size() <= 4000
+        && data.previewExcerpt is string && data.previewExcerpt.size() <= 3500
+        && data.contentText is string && data.contentText.size() <= 30000
+        && (!data.keys().hasAny(['quizJson']) || (data.quizJson is string && data.quizJson.size() <= 35000))
         && (!data.keys().hasAny(['coverUrl']) || (data.coverUrl is string && data.coverUrl.size() <= 120000))
         && (!data.keys().hasAny(['fileName']) || (data.fileName is string && data.fileName.size() <= 180))
         && (!data.keys().hasAny(['fileDataUrl']) || (data.fileDataUrl is string && data.fileDataUrl.size() <= 920000))
@@ -239,7 +285,7 @@ service cloud.firestore {
           'requestedCategory', 'customerMessage',
           'customBrandingName', 'instapayRef', 'status', 'ownerUid', 'createdAt'
         ])
-        && data.itemType in ['activity', 'worksheet', 'worksheet_pack', 'exam', 'story', 'story_bundle', 'whitelabel', 'certificate', 'paper', 'quiz_term', 'german_booklet', 'general']
+        && data.itemType in ['activity', 'worksheet', 'worksheet_pack', 'exam', 'story', 'story_bundle', 'whitelabel', 'certificate', 'paper', 'quiz_term', 'german_booklet', 'literature', 'ielts', 'general']
         && data.itemTitle is string && data.itemTitle.size() >= 2 && data.itemTitle.size() <= 180
         && data.amountEgp is number && data.amountEgp >= 0 && data.amountEgp <= 100000
         && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
@@ -424,7 +470,7 @@ service cloud.firestore {
         ])
         && isValidId(data.code)
         && data.code.size() >= 4 && data.code.size() <= 64
-        && data.targetType in ['resource', 'pack', 'story', 'stories_bundle', 'paper', 'german_booklet', 'all_paid']
+        && data.targetType in ['resource', 'pack', 'story', 'stories_bundle', 'paper', 'german_booklet', 'literature', 'ielts_test', 'ielts_all', 'all_paid']
         && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128
         && data.targetTitle is string && data.targetTitle.size() >= 1 && data.targetTitle.size() <= 180
         && (!data.keys().hasAny(['note']) || (data.note is string && data.note.size() <= 160))
@@ -454,6 +500,40 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidIeltsTest(data) {
+      return data.keys().hasAll([
+          'testNumber', 'moduleType', 'titleEn', 'titleAr', 'levelBandHint',
+          'summaryEn', 'summaryAr', 'isPaid', 'priceEgp',
+          'readingSections', 'listeningParts', 'writingTasks', 'speakingParts',
+          'authorUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'testNumber', 'moduleType', 'titleEn', 'titleAr', 'levelBandHint',
+          'summaryEn', 'summaryAr', 'isPaid', 'priceEgp',
+          'readingSections', 'listeningParts', 'writingTasks', 'speakingParts',
+          'authorUid', 'createdAt'
+        ])
+        && data.testNumber is number && data.testNumber >= 1 && data.testNumber <= 9999
+        && data.moduleType in ['academic', 'general']
+        && data.titleEn is string && data.titleEn.size() >= 2 && data.titleEn.size() <= 180
+        && data.titleAr is string && data.titleAr.size() >= 2 && data.titleAr.size() <= 180
+        && data.levelBandHint is string && data.levelBandHint.size() <= 80
+        && data.summaryEn is string && data.summaryEn.size() <= 1000
+        && data.summaryAr is string && data.summaryAr.size() <= 1000
+        && data.isPaid is bool
+        && data.priceEgp is number && data.priceEgp >= 0 && data.priceEgp <= 100000
+        && data.readingSections is list && data.readingSections.size() >= 1 && data.readingSections.size() <= 4
+        && data.readingSections[0] is map
+        && data.listeningParts is list && data.listeningParts.size() >= 1 && data.listeningParts.size() <= 4
+        && data.listeningParts[0] is map
+        && data.writingTasks is list && data.writingTasks.size() >= 1 && data.writingTasks.size() <= 2
+        && data.writingTasks[0] is map
+        && data.speakingParts is list && data.speakingParts.size() >= 1 && data.speakingParts.size() <= 3
+        && data.speakingParts[0] is map
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
     match /settings/{settingId} {
       allow get: if isValidId(settingId);
       allow list: if false;
@@ -465,6 +545,8 @@ service cloud.firestore {
           'storiesBundleEnabled', 'storiesBundlePriceEgp',
           'termPromoEnabled', 'termPromoTitleAr', 'termPromoTitleEn', 'termPromoSubtitleAr',
           'termPromoSubtitleEn', 'termPromoDurationDays',
+          'ieltsMockPriceEgp', 'ieltsMonthlyPriceEgp', 'ieltsQuarterlyPriceEgp',
+          'literatureBundleEnabled', 'literatureBundlePriceEgp',
           'seeded', 'updatedAt'
         ]);
       allow delete: if isValidId(settingId) && isAdmin();
@@ -536,7 +618,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'titleEn', 'titleAr', 'levelLabel', 'summaryEn', 'summaryAr',
-          'previewExcerpt', 'coverUrl', 'isPaid', 'priceEgp', 'fileName', 'fileDataUrl', 'externalUrl'
+          'previewExcerpt', 'quizJson', 'coverUrl', 'isPaid', 'priceEgp', 'fileName', 'fileDataUrl', 'externalUrl'
         ]);
       allow delete: if isValidId(storyId) && isAdmin();
     }
@@ -551,11 +633,31 @@ service cloud.firestore {
         && incoming().authorUid == existing().authorUid
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'titleEn', 'titleAr', 'levelLabel', 'topicEn', 'topicAr',
+          'language', 'titleEn', 'titleAr', 'levelLabel', 'topicEn', 'topicAr',
           'descriptionEn', 'descriptionAr', 'sampleDialogue', 'contentText',
-          'coverUrl', 'fileName', 'fileDataUrl', 'externalUrl', 'isPaid', 'priceEgp'
+          'coverUrl', 'fileName', 'fileDataUrl', 'externalUrl',
+          'audioFileName', 'audioDataUrl', 'audioExternalUrl', 'quizJson',
+          'isPaid', 'priceEgp'
         ]);
       allow delete: if isValidId(bookletId) && isAdmin();
+    }
+
+    match /literature_works/{workId} {
+      allow get: if isValidId(workId);
+      allow list: if true;
+      allow create: if isValidId(workId) && isAdmin() && isValidLiteratureWork(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(workId) && isAdmin() && isValidLiteratureWork(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleEn', 'titleAr', 'authorName', 'genre', 'levelLabel',
+          'arabicIntro', 'glossarySample', 'previewExcerpt', 'contentText', 'quizJson',
+          'coverUrl', 'fileName', 'fileDataUrl', 'externalUrl',
+          'isPaid', 'priceEgp'
+        ]);
+      allow delete: if isValidId(workId) && isAdmin();
     }
 
     match /official_papers/{paperId} {
@@ -757,6 +859,23 @@ service cloud.firestore {
       allow create: if isValidId(uid) && isAdmin() && isValidAdminMember(incoming()) && incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /ielts_tests/{testId} {
+      allow get: if isValidId(testId);
+      allow list: if true;
+      allow create: if isValidId(testId) && isAdmin() && isValidIeltsTest(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(testId) && isAdmin() && isValidIeltsTest(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'testNumber', 'moduleType', 'titleEn', 'titleAr', 'levelBandHint',
+          'summaryEn', 'summaryAr', 'isPaid', 'priceEgp',
+          'readingSections', 'listeningParts', 'writingTasks', 'speakingParts'
+        ]);
+      allow delete: if isValidId(testId) && isAdmin();
     }
 
     match /test/{docId} {

@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 import { fileURLToPath } from 'url';
+import { PDFDocument } from 'pdf-lib';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -207,6 +208,41 @@ function extractGoogleDriveFileId(rawUrl: string): string | null {
   }
 }
 
+async function slicePdfBufferOpeningPages(
+  buf: Buffer,
+  maxPages = 3,
+  maxRawBytes = 1.6 * 1024 * 1024
+): Promise<string | null> {
+  try {
+    if (buf.length <= maxRawBytes) {
+      const checkDoc = await PDFDocument.load(buf, { ignoreEncryption: true });
+      if (checkDoc.getPageCount() <= maxPages) {
+        return buf.toString('base64');
+      }
+    }
+    const srcDoc = await PDFDocument.load(buf, { ignoreEncryption: true });
+    const totalPages = Math.max(1, srcDoc.getPageCount());
+    let count = Math.min(maxPages, totalPages);
+    while (count >= 1) {
+      const subDoc = await PDFDocument.create();
+      const indices = Array.from({ length: count }, (_, i) => i);
+      const copied = await subDoc.copyPages(srcDoc, indices);
+      copied.forEach((p) => subDoc.addPage(p));
+      const candidate = await subDoc.save();
+      if (candidate.length <= maxRawBytes || count === 1) {
+        if (candidate.length > 2.6 * 1024 * 1024) return null;
+        return Buffer.from(candidate).toString('base64');
+      }
+      count -= 1;
+    }
+  } catch {
+    if (buf.length <= maxRawBytes) {
+      return buf.toString('base64');
+    }
+  }
+  return null;
+}
+
 async function tryFetchPublicDriveStory(rawUrl: string): Promise<{
   base64?: string;
   mimeType?: string;
@@ -215,35 +251,67 @@ async function tryFetchPublicDriveStory(rawUrl: string): Promise<{
   const fileId = extractGoogleDriveFileId(rawUrl);
   if (!fileId) return null;
 
-  const downloadUrl = `https://drive.google.com/uc?export=download&id=${fileId}`;
+  const isGoogleUrl = (urlStr: string) => {
+    try {
+      const h = new URL(urlStr).hostname;
+      return h.endsWith('.google.com') || h.endsWith('.googleusercontent.com');
+    } catch {
+      return false;
+    }
+  };
+
   try {
-    const resp = await fetch(downloadUrl, {
+    let resp = await fetch(`https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`, {
       method: 'GET',
       redirect: 'follow',
-      signal: AbortSignal.timeout(7000),
+      signal: AbortSignal.timeout(12000),
     });
-    if (!resp.ok) return null;
+    if (!resp.ok || !isGoogleUrl(resp.url)) return null;
 
-    const finalHost = new URL(resp.url).hostname;
-    if (!finalHost.endsWith('.google.com') && !finalHost.endsWith('.googleusercontent.com')) {
-      return null;
-    }
-
-    const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+    let contentType = (resp.headers.get('content-type') || '').toLowerCase();
     if (contentType.includes('text/html')) {
-      return null;
+      const html = await resp.text();
+      if (resp.url.includes('accounts.google.com') || html.includes('ServiceLogin')) {
+        return null;
+      }
+      const confirmMatch = html.match(/name="confirm"\s+value="([^"]+)"/i);
+      const uuidMatch = html.match(/name="uuid"\s+value="([^"]+)"/i);
+      const atMatch = html.match(/name="at"\s+value="([^"]+)"/i);
+      const legacyConfirm = html.match(/confirm=([0-9A-Za-z_-]+)/);
+      const params = new URLSearchParams();
+      params.set('id', fileId);
+      params.set('export', 'download');
+      params.set('confirm', confirmMatch?.[1] || legacyConfirm?.[1] || 't');
+      if (uuidMatch?.[1]) params.set('uuid', uuidMatch[1]);
+      if (atMatch?.[1]) params.set('at', atMatch[1]);
+
+      resp = await fetch(`https://drive.usercontent.google.com/download?${params.toString()}`, {
+        method: 'GET',
+        redirect: 'follow',
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!resp.ok || !isGoogleUrl(resp.url)) return null;
+      contentType = (resp.headers.get('content-type') || '').toLowerCase();
+      if (contentType.includes('text/html')) return null;
     }
 
     const buf = Buffer.from(await resp.arrayBuffer());
-    if (buf.length === 0 || buf.length > 2.5 * 1024 * 1024) {
+    if (buf.length === 0 || buf.length > 35 * 1024 * 1024) {
       return null;
     }
 
-    if (contentType.includes('application/pdf')) {
-      return { base64: buf.toString('base64'), mimeType: 'application/pdf' };
+    const looksPdf =
+      contentType.includes('application/pdf') ||
+      buf.subarray(0, 5).toString('ascii') === '%PDF-';
+    if (looksPdf) {
+      const slicedBase64 = await slicePdfBufferOpeningPages(buf, 3);
+      if (slicedBase64) {
+        return { base64: slicedBase64, mimeType: 'application/pdf' };
+      }
+      return null;
     }
     if (contentType.startsWith('text/')) {
-      return { rawText: buf.toString('utf8').slice(0, 20000) };
+      return { rawText: buf.toString('utf8').slice(0, 24000) };
     }
     return null;
   } catch {
@@ -292,7 +360,7 @@ async function startServer() {
         {
           method: 'GET',
           redirect: 'follow',
-          signal: AbortSignal.timeout(15000),
+          signal: AbortSignal.timeout(35000),
         }
       );
 
@@ -328,7 +396,7 @@ async function startServer() {
         upstream = await fetch(confirmedUrl, {
           method: 'GET',
           redirect: 'follow',
-          signal: AbortSignal.timeout(15000),
+          signal: AbortSignal.timeout(35000),
         });
         contentType = (upstream.headers.get('content-type') || '').toLowerCase();
         if (!upstream.ok || contentType.includes('text/html') || !isGoogleUrl(upstream.url)) {
@@ -341,8 +409,16 @@ async function startServer() {
       }
 
       const buffer = Buffer.from(await upstream.arrayBuffer());
+      const lowerName = cleanName.toLowerCase();
+      const fallbackMime = lowerName.endsWith('.mp3')
+        ? 'audio/mpeg'
+        : lowerName.endsWith('.wav')
+        ? 'audio/wav'
+        : lowerName.endsWith('.m4a')
+        ? 'audio/mp4'
+        : 'application/pdf';
       const resolvedMime =
-        contentType && !contentType.includes('octet-stream') ? contentType : 'application/pdf';
+        contentType && !contentType.includes('octet-stream') ? contentType : fallbackMime;
 
       res.setHeader('Content-Type', resolvedMime);
       res.setHeader(
@@ -533,9 +609,22 @@ Keep each section practical, concise, and written in clear pedagogical English.`
 
   app.post('/api/ai/extract-questions', async (req, res) => {
     try {
-      const { pdfBase64, mimeType, rawText, gradeLabel, defaultUnit, maxQuestions } = req.body ?? {};
-      const cleanRawText = typeof rawText === 'string' ? rawText : '';
-      const cleanPdfBase64 = typeof pdfBase64 === 'string' ? pdfBase64 : '';
+      const { pdfBase64, mimeType, rawText, externalUrl, gradeLabel, defaultUnit, maxQuestions } =
+        req.body ?? {};
+      let cleanRawText = typeof rawText === 'string' ? rawText : '';
+      let cleanPdfBase64 = typeof pdfBase64 === 'string' ? pdfBase64 : '';
+      let resolvedMime = typeof mimeType === 'string' && mimeType ? mimeType : 'application/pdf';
+      const cleanExternalUrl = typeof externalUrl === 'string' ? externalUrl.trim() : '';
+
+      if (!cleanPdfBase64 && !cleanRawText.trim() && cleanExternalUrl) {
+        const driveData = await tryFetchPublicDriveStory(cleanExternalUrl);
+        if (driveData?.base64 && driveData.mimeType) {
+          cleanPdfBase64 = driveData.base64;
+          resolvedMime = driveData.mimeType;
+        } else if (driveData?.rawText) {
+          cleanRawText = driveData.rawText;
+        }
+      }
 
       if (!cleanPdfBase64 && !cleanRawText.trim()) {
         return res.status(400).json({ error: 'Please attach a PDF file or paste question text.' });
@@ -557,21 +646,21 @@ Keep each section practical, concise, and written in clear pedagogical English.`
         parts.push({
           inlineData: {
             data: cleanPdfBase64,
-            mimeType: typeof mimeType === 'string' && mimeType ? mimeType : 'application/pdf',
+            mimeType: resolvedMime,
           },
         });
       }
 
       parts.push({
-        text: `You are an expert English curriculum specialist for Egyptian & Arab K-12 schools.
-Extract up to ${limit} multiple-choice questions from the provided ${cleanPdfBase64 ? 'PDF document' : 'text'} for grade "${targetGrade}" (default unit/topic: "${fallbackUnit}").
+        text: `You are an expert English curriculum and literature specialist for Egyptian & Arab students.
+Extract up to ${limit} multiple-choice questions from the provided ${cleanPdfBase64 ? 'PDF document' : 'text'} for "${targetGrade}" (topic/novel: "${fallbackUnit}").
 
 Rules:
-1. Preserve the exact multiple-choice questions and options if they already exist in the document. If the source contains fill-in-the-blank, choose-the-correct-word, or grammar/vocabulary exercises without full options, convert them cleanly into 4-option MCQs.
+1. Preserve the exact multiple-choice questions and options if they already exist in the document. If the source contains open-ended novel/literature comprehension questions, character questions, quotations ("Who said this?"), fill-in-the-blank, or past-exam exercises without full options, convert each one cleanly into a well-crafted 4-option MCQ with plausible distractors.
 2. Each question must have between 2 and 4 clear options (never empty strings).
-3. Determine correctIndex (0-based integer) accurately using any answer key in the document or correct English grammar/meaning.
-4. Keep unitLabel concise (e.g. "${fallbackUnit}" or the unit/lesson header from the file, max 80 chars).
-5. Provide a short 1-sentence explanation for why the answer is correct.${cleanRawText.trim() ? `\n\nSource text:\n${cleanRawText.slice(0, 30000)}` : ''}`,
+3. Determine correctIndex (0-based integer) accurately using any answer key in the document or accurate literary/grammatical knowledge.
+4. Keep unitLabel concise (e.g. "${fallbackUnit}" or chapter/act label, max 80 chars).
+5. Provide a clear, helpful 1-sentence explanation in Arabic (or bilingual Arabic + key English phrase) explaining why the correct answer is right so students learn from mistakes.${cleanRawText.trim() ? `\n\nSource text:\n${cleanRawText.slice(0, 30000)}` : ''}`,
       });
 
       const responseSchema = {
@@ -768,6 +857,100 @@ Tasks:
     }
   });
 
+  app.post('/api/ai/literature-preview', async (req, res) => {
+    try {
+      const body = req.body ?? {};
+      const titleAr = typeof body.titleAr === 'string' ? body.titleAr.trim() : '';
+      const titleEn = typeof body.titleEn === 'string' ? body.titleEn.trim() : '';
+      const authorName = typeof body.authorName === 'string' ? body.authorName.trim() : '';
+      const levelLabel = typeof body.levelLabel === 'string' ? body.levelLabel.trim() : '';
+      let fileBase64 = typeof body.fileBase64 === 'string' ? body.fileBase64 : '';
+      let mimeType = typeof body.mimeType === 'string' ? body.mimeType : '';
+      let rawText = typeof body.rawText === 'string' ? body.rawText : '';
+      const externalUrl = typeof body.externalUrl === 'string' ? body.externalUrl.trim() : '';
+
+      if (!fileBase64 && !rawText.trim() && externalUrl) {
+        const driveData = await tryFetchPublicDriveStory(externalUrl);
+        if (driveData?.base64 && driveData.mimeType) {
+          fileBase64 = driveData.base64;
+          mimeType = driveData.mimeType;
+        } else if (driveData?.rawText) {
+          rawText = driveData.rawText;
+        }
+      }
+
+      if (!fileBase64 && !rawText.trim()) {
+        return res.status(400).json({
+          error: externalUrl
+            ? 'تعذر قراءة الملف من رابط Google Drive (تأكدي أن المشاركة مضبوطة على «أي شخص لديه الرابط»).'
+            : 'اختاري ملف PDF أو أضيفي رابط Google Drive ليقرأه التطبيق ويكتب المقدمة والقاموس والمقتطف تلقائياً.',
+        });
+      }
+
+      const ai = getAiClient();
+      if (!ai) {
+        return res.status(503).json({
+          error: 'Gemini API key is not configured on the server.',
+        });
+      }
+
+      const parts: Array<{ text: string } | { inlineData: { data: string; mimeType: string } }> = [];
+      if (fileBase64 && mimeType) {
+        parts.push({
+          inlineData: {
+            data: fileBase64,
+            mimeType,
+          },
+        });
+      }
+
+      parts.push({
+        text: `You are an English literature teacher preparing a free preview card for a simplified literature / Shakespeare PDF booklet.${titleAr || titleEn ? `\nTitle: ${titleAr}${titleAr && titleEn ? ' / ' : ''}${titleEn}` : ''}${authorName ? `\nAuthor: ${authorName}` : ''}${levelLabel ? `\nLevel: ${levelLabel}` : ''}
+
+Inspect the attached opening pages carefully and return JSON with:
+1. "arabicIntro": Warm, clear Arabic introduction (60 to 110 words) explaining the setting, main characters, and opening conflict found in the PDF without spoiling the ending. If the PDF already starts with an Arabic introduction, summarize/adapt it faithfully.
+2. "glossarySample": 5 to 6 key vocabulary rows extracted from the opening chapters/glossary, strictly formatted one per line as:
+Word | المعنى بالعربي | Brief English definition
+3. "previewExcerpt": Authentic simplified English reading excerpt (80 to 135 words ending with "...") taken or faithfully adapted from Chapter 1 / Act 1 of the attached PDF.${rawText.trim() ? `\n\nText excerpt:\n${rawText.slice(0, 24000)}` : ''}`,
+      });
+
+      const response = await generateWithRetryAndFallback(ai, {
+        contents: { parts },
+        preferFastThinking: true,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              arabicIntro: { type: Type.STRING },
+              glossarySample: { type: Type.STRING },
+              previewExcerpt: { type: Type.STRING },
+            },
+            required: ['arabicIntro', 'glossarySample', 'previewExcerpt'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text ?? '{}').trim()) as {
+        arabicIntro?: string;
+        glossarySample?: string;
+        previewExcerpt?: string;
+      };
+
+      return res.json({
+        arabicIntro: String(parsed.arabicIntro || '').trim().slice(0, 2000),
+        glossarySample: String(parsed.glossarySample || '').trim().slice(0, 2000),
+        previewExcerpt: String(parsed.previewExcerpt || '').trim().slice(0, 2000),
+      });
+    } catch (error) {
+      console.error('AI literature-preview error:', error);
+      const raw = error instanceof Error ? error.message : String(error || '');
+      return res.status(500).json({
+        error: raw || 'Failed to generate literature preview.',
+      });
+    }
+  });
+
   app.post('/api/ai/verify-payment-receipt', async (req, res) => {
     try {
       const body = req.body ?? {};
@@ -901,6 +1084,577 @@ Evaluate and return JSON with:
       }
       return res.status(500).json({
         error: raw || 'تعذر قراءة صورة الإيصال حالياً، جرّب صورة أوضح أو أرسلها على واتساب.',
+      });
+    }
+  });
+
+  app.post('/api/ai/ielts-evaluate-writing', async (req, res) => {
+    try {
+      const body = req.body ?? {};
+      const moduleType = body.moduleType === 'general' ? 'general' : 'academic';
+      const taskNumber = body.taskNumber === 1 ? 1 : 2;
+      const prompt = typeof body.prompt === 'string' ? body.prompt.trim().slice(0, 2500) : '';
+      const essay = typeof body.essay === 'string' ? body.essay.trim().slice(0, 8000) : '';
+      const minWords = typeof body.minWords === 'number' ? body.minWords : taskNumber === 1 ? 150 : 250;
+
+      if (!prompt || essay.length < 30) {
+        return res.status(400).json({
+          error: 'يرجى كتابة إجابتك أولاً (30 حرفاً على الأقل) ليتمكن المصحح من تقييمها.',
+        });
+      }
+
+      const ai = getAiClient();
+      if (!ai) {
+        return res.status(503).json({
+          error: 'خدمة التقييم بالذكاء الاصطناعي غير مفعّلة على السيرفر حالياً.',
+        });
+      }
+
+      const wordCount = essay.split(/\s+/).filter(Boolean).length;
+      const roundHalfBand = (val: unknown) => {
+        const n = Number(val);
+        if (!Number.isFinite(n)) return 5.5;
+        return Math.round(Math.max(0, Math.min(9, n)) * 2) / 2;
+      };
+
+      const evalPrompt = `You are a strict, certified IELTS Senior Writing Examiner.
+Evaluate the student's IELTS ${moduleType === 'academic' ? 'Academic' : 'General Training'} Writing Task ${taskNumber} essay against official IELTS Band Descriptors (0.0 to 9.0 in 0.5 steps).
+
+Task Prompt:
+"${prompt}"
+
+Minimum Word Requirement: ${minWords} words
+Student Word Count: ${wordCount} words
+Student Essay:
+"""
+${essay}
+"""
+
+Scoring rules:
+- Grade fairly and realistically (penalize under-length essays, missing overview in Task 1, or off-topic paragraphs).
+- Return all 4 IELTS criteria scores in 0.5 increments.
+- Provide specific Strengths in clear English.
+- Provide 2-4 exact sentence Corrections ("original" verbatim from essay, "improved" Band 8 version, and "reasonAr" in Arabic).
+- Provide "coachingPlanAr" in Arabic coaching how to jump +1.0 Band.
+- Provide "band8ModelExcerpt": a concise 3-4 sentence Band 8 model paragraph for this exact prompt.`;
+
+      const response = await generateWithRetryAndFallback(ai, {
+        contents: evalPrompt,
+        preferFastThinking: true,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              overallBand: { type: Type.NUMBER },
+              criteria: {
+                type: Type.OBJECT,
+                properties: {
+                  taskAchievement: { type: Type.NUMBER },
+                  coherenceCohesion: { type: Type.NUMBER },
+                  lexicalResource: { type: Type.NUMBER },
+                  grammaticalRange: { type: Type.NUMBER },
+                },
+                required: ['taskAchievement', 'coherenceCohesion', 'lexicalResource', 'grammaticalRange'],
+              },
+              wordCountAssessment: { type: Type.STRING },
+              strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+              corrections: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    original: { type: Type.STRING },
+                    improved: { type: Type.STRING },
+                    reasonAr: { type: Type.STRING },
+                  },
+                  required: ['original', 'improved', 'reasonAr'],
+                },
+              },
+              coachingPlanAr: { type: Type.STRING },
+              band8ModelExcerpt: { type: Type.STRING },
+            },
+            required: [
+              'overallBand',
+              'criteria',
+              'wordCountAssessment',
+              'strengths',
+              'corrections',
+              'coachingPlanAr',
+              'band8ModelExcerpt',
+            ],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text ?? '{}').trim()) as {
+        overallBand?: number;
+        criteria?: {
+          taskAchievement?: number;
+          coherenceCohesion?: number;
+          lexicalResource?: number;
+          grammaticalRange?: number;
+        };
+        wordCountAssessment?: string;
+        strengths?: string[];
+        corrections?: Array<{ original?: string; improved?: string; reasonAr?: string }>;
+        coachingPlanAr?: string;
+        band8ModelExcerpt?: string;
+      };
+
+      const c = parsed.criteria || {};
+      const ta = roundHalfBand(c.taskAchievement);
+      const cc = roundHalfBand(c.coherenceCohesion);
+      const lr = roundHalfBand(c.lexicalResource);
+      const gr = roundHalfBand(c.grammaticalRange);
+      const computedOverall = roundHalfBand((ta + cc + lr + gr) / 4);
+
+      return res.json({
+        overallBand: parsed.overallBand ? roundHalfBand(parsed.overallBand) : computedOverall,
+        criteria: {
+          taskAchievement: ta,
+          coherenceCohesion: cc,
+          lexicalResource: lr,
+          grammaticalRange: gr,
+        },
+        wordCountAssessment:
+          String(parsed.wordCountAssessment || '').trim() || `${wordCount} / ${minWords} words`,
+        strengths: (Array.isArray(parsed.strengths) ? parsed.strengths : [])
+          .map((s) => String(s || '').trim())
+          .filter(Boolean)
+          .slice(0, 5),
+        corrections: (Array.isArray(parsed.corrections) ? parsed.corrections : [])
+          .map((item) => ({
+            original: String(item.original || '').trim(),
+            improved: String(item.improved || '').trim(),
+            reasonAr: String(item.reasonAr || '').trim(),
+          }))
+          .filter((item) => item.original && item.improved)
+          .slice(0, 5),
+        coachingPlanAr: String(parsed.coachingPlanAr || '').trim(),
+        band8ModelExcerpt: String(parsed.band8ModelExcerpt || '').trim(),
+      });
+    } catch (error) {
+      console.error('Express AI ielts-evaluate-writing error:', error);
+      return res.status(500).json({
+        error: error instanceof Error ? error.message : 'Failed to evaluate writing response.',
+      });
+    }
+  });
+
+  app.post('/api/ai/ielts-evaluate-speaking', async (req, res) => {
+    try {
+      const body = req.body ?? {};
+      const topic = typeof body.topic === 'string' ? body.topic.trim().slice(0, 500) : '';
+      const promptQuestions: string[] = Array.isArray(body.questions)
+        ? body.questions.map((q: unknown) => String(q || '').trim()).filter(Boolean).slice(0, 10)
+        : [];
+      const transcript =
+        typeof body.transcript === 'string' ? body.transcript.trim().slice(0, 7000) : '';
+
+      if (transcript.length < 25) {
+        return res.status(400).json({
+          error: 'يرجى تسجيل إجابتك بالمايك أو كتابة نص المحادثة (25 حرفاً على الأقل) قبل التقييم.',
+        });
+      }
+
+      const ai = getAiClient();
+      if (!ai) {
+        return res.status(503).json({
+          error: 'خدمة تقييم التحدث بالذكاء الاصطناعي غير مفعّلة على السيرفر حالياً.',
+        });
+      }
+
+      const roundHalfBand = (val: unknown) => {
+        const n = Number(val);
+        if (!Number.isFinite(n)) return 5.5;
+        return Math.round(Math.max(0, Math.min(9, n)) * 2) / 2;
+      };
+
+      const evalPrompt = `You are a certified IELTS Speaking Examiner.
+Assess the candidate's spoken transcript based on the official IELTS Speaking Band Descriptors (0.0 to 9.0 in 0.5 steps).
+
+Topic: ${topic || 'IELTS Speaking Part 1-3'}
+Examiner Questions:
+${promptQuestions.map((q, i) => `${i + 1}. ${q}`).join('\n')}
+
+Candidate Transcript:
+"""
+${transcript}
+"""
+
+Return JSON with:
+- overallBand (0.0-9.0 in 0.5 steps)
+- criteria: fluencyCoherence, lexicalResource, grammaticalRange, pronunciationClarity
+- strengths: 2-4 English bullet points
+- phraseUpgrades: 2-4 upgrades ({ said, band8Alternative, noteAr })
+- coachingPlanAr: practical Arabic advice
+- sampleBand8Response: natural 4-5 sentence Band 8 sample response.`;
+
+      const response = await generateWithRetryAndFallback(ai, {
+        contents: evalPrompt,
+        preferFastThinking: true,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              overallBand: { type: Type.NUMBER },
+              criteria: {
+                type: Type.OBJECT,
+                properties: {
+                  fluencyCoherence: { type: Type.NUMBER },
+                  lexicalResource: { type: Type.NUMBER },
+                  grammaticalRange: { type: Type.NUMBER },
+                  pronunciationClarity: { type: Type.NUMBER },
+                },
+                required: [
+                  'fluencyCoherence',
+                  'lexicalResource',
+                  'grammaticalRange',
+                  'pronunciationClarity',
+                ],
+              },
+              strengths: { type: Type.ARRAY, items: { type: Type.STRING } },
+              phraseUpgrades: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    said: { type: Type.STRING },
+                    band8Alternative: { type: Type.STRING },
+                    noteAr: { type: Type.STRING },
+                  },
+                  required: ['said', 'band8Alternative', 'noteAr'],
+                },
+              },
+              coachingPlanAr: { type: Type.STRING },
+              sampleBand8Response: { type: Type.STRING },
+            },
+            required: [
+              'overallBand',
+              'criteria',
+              'strengths',
+              'phraseUpgrades',
+              'coachingPlanAr',
+              'sampleBand8Response',
+            ],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text ?? '{}').trim()) as {
+        overallBand?: number;
+        criteria?: {
+          fluencyCoherence?: number;
+          lexicalResource?: number;
+          grammaticalRange?: number;
+          pronunciationClarity?: number;
+        };
+        strengths?: string[];
+        phraseUpgrades?: Array<{ said?: string; band8Alternative?: string; noteAr?: string }>;
+        coachingPlanAr?: string;
+        sampleBand8Response?: string;
+      };
+
+      const c = parsed.criteria || {};
+      const fc = roundHalfBand(c.fluencyCoherence);
+      const lr = roundHalfBand(c.lexicalResource);
+      const gr = roundHalfBand(c.grammaticalRange);
+      const pc = roundHalfBand(c.pronunciationClarity);
+      const computedOverall = roundHalfBand((fc + lr + gr + pc) / 4);
+
+      return res.json({
+        overallBand: parsed.overallBand ? roundHalfBand(parsed.overallBand) : computedOverall,
+        criteria: {
+          fluencyCoherence: fc,
+          lexicalResource: lr,
+          grammaticalRange: gr,
+          pronunciationClarity: pc,
+        },
+        strengths: (Array.isArray(parsed.strengths) ? parsed.strengths : [])
+          .map((s) => String(s || '').trim())
+          .filter(Boolean)
+          .slice(0, 5),
+        phraseUpgrades: (Array.isArray(parsed.phraseUpgrades) ? parsed.phraseUpgrades : [])
+          .map((item) => ({
+            said: String(item.said || '').trim(),
+            band8Alternative: String(item.band8Alternative || '').trim(),
+            noteAr: String(item.noteAr || '').trim(),
+          }))
+          .filter((item) => item.said && item.band8Alternative)
+          .slice(0, 5),
+        coachingPlanAr: String(parsed.coachingPlanAr || '').trim(),
+        sampleBand8Response: String(parsed.sampleBand8Response || '').trim(),
+      });
+    } catch (error) {
+      console.error('Express AI ielts-evaluate-speaking error:', error);
+      return res.status(500).json({
+        error: error instanceof Error ? error.message : 'Failed to evaluate speaking transcript.',
+      });
+    }
+  });
+
+  app.post('/api/ai/ielts-generate-test', async (req, res) => {
+    try {
+      const authHeader = req.headers.authorization || '';
+      const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      if (!idToken) {
+        return res.status(401).json({ error: 'Authentication required.' });
+      }
+
+      const firebaseConfigPath = path.join(__dirname, 'firebase-applet-config.json');
+      const firebaseConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf8'));
+      const verifyResp = await fetch(
+        `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${firebaseConfig.apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ idToken }),
+        }
+      );
+
+      if (!verifyResp.ok) {
+        return res.status(401).json({ error: 'Invalid authentication token.' });
+      }
+      const verifyData = (await verifyResp.json()) as {
+        users?: Array<{ email?: string; emailVerified?: boolean }>;
+      };
+      const account = verifyData.users?.[0];
+      if (!account || !account.emailVerified || account.email !== ADMIN_EMAIL) {
+        return res.status(403).json({ error: 'Admin privileges required.' });
+      }
+
+      const ai = getAiClient();
+      if (!ai) {
+        return res.status(503).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
+      }
+
+      const body = req.body ?? {};
+      const moduleType = body.moduleType === 'general' ? 'general' : 'academic';
+      const topicTheme =
+        typeof body.topicTheme === 'string' && body.topicTheme.trim()
+          ? body.topicTheme.trim().slice(0, 160)
+          : moduleType === 'academic'
+          ? 'Sustainable Urban Water Management & Cognitive Ergonomics'
+          : 'Workplace Flexible Hours & Community Library Membership';
+      const testNumber =
+        typeof body.testNumber === 'number' && body.testNumber > 0
+          ? Math.round(body.testNumber)
+          : 7;
+      const priceEgp =
+        typeof body.priceEgp === 'number' && body.priceEgp >= 0 ? Math.round(body.priceEgp) : 60;
+
+      const genPrompt = `You are a Principal IELTS Assessment Author creating a 100% ORIGINAL, non-copyrighted ${
+        moduleType === 'academic' ? 'IELTS Academic' : 'IELTS General Training'
+      } Full Practice Simulation Test on theme: "${topicTheme}".
+
+CRITICAL ORIGINALITY & QUALITY RULES:
+- Write 100% fresh prose, statistics, names, and dialogues—never reproduce published Cambridge or British Council texts.
+- Generate 2 rich Reading sections (each with 3-4 lettered paragraphs A-D, ~280-360 words per passage, and 5 varied IELTS questions: tfng, ynng, matching, gap_fill, mcq).
+- Generate 2 Listening parts (each with 6-10 dialogue lines including realistic distractor/self-correction traps and 5 varied questions).
+- Every Reading & Listening question MUST include "acceptedAnswers", verbatim "evidenceQuote", clear "explanationAr", clear "explanationEn", and "strategyTipAr".
+- Generate 2 Writing tasks (Task 1 with structured chartSpec if academic, or letter instructions if general; Task 2 essay minWords 250).
+- Generate 3 Speaking parts (Part 1, Part 2 cue card with bullets, Part 3 abstract discussion) with Arabic Band 8 coaching tips.`;
+
+      const questionSchema = {
+        type: Type.OBJECT,
+        properties: {
+          id: { type: Type.STRING },
+          questionType: { type: Type.STRING, enum: ['mcq', 'tfng', 'ynng', 'gap_fill', 'matching'] },
+          prompt: { type: Type.STRING },
+          options: { type: Type.ARRAY, items: { type: Type.STRING } },
+          acceptedAnswers: { type: Type.ARRAY, items: { type: Type.STRING } },
+          wordLimitHint: { type: Type.STRING },
+          evidenceQuote: { type: Type.STRING },
+          explanationAr: { type: Type.STRING },
+          explanationEn: { type: Type.STRING },
+          strategyTipAr: { type: Type.STRING },
+        },
+        required: [
+          'id',
+          'questionType',
+          'prompt',
+          'acceptedAnswers',
+          'evidenceQuote',
+          'explanationAr',
+          'explanationEn',
+        ],
+      };
+
+      const response = await generateWithRetryAndFallback(ai, {
+        contents: genPrompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              titleEn: { type: Type.STRING },
+              titleAr: { type: Type.STRING },
+              levelBandHint: { type: Type.STRING },
+              summaryEn: { type: Type.STRING },
+              summaryAr: { type: Type.STRING },
+              readingSections: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    id: { type: Type.STRING },
+                    sectionNumber: { type: Type.INTEGER },
+                    title: { type: Type.STRING },
+                    subtitle: { type: Type.STRING },
+                    timeRecommendationMinutes: { type: Type.INTEGER },
+                    paragraphs: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          label: { type: Type.STRING },
+                          text: { type: Type.STRING },
+                        },
+                        required: ['label', 'text'],
+                      },
+                    },
+                    questions: { type: Type.ARRAY, items: questionSchema },
+                  },
+                  required: [
+                    'id',
+                    'sectionNumber',
+                    'title',
+                    'timeRecommendationMinutes',
+                    'paragraphs',
+                    'questions',
+                  ],
+                },
+              },
+              listeningParts: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    id: { type: Type.STRING },
+                    partNumber: { type: Type.INTEGER },
+                    title: { type: Type.STRING },
+                    contextNote: { type: Type.STRING },
+                    dialogue: {
+                      type: Type.ARRAY,
+                      items: {
+                        type: Type.OBJECT,
+                        properties: {
+                          speaker: { type: Type.STRING },
+                          text: { type: Type.STRING },
+                          accent: { type: Type.STRING, enum: ['en-GB', 'en-US', 'en-AU'] },
+                        },
+                        required: ['speaker', 'text'],
+                      },
+                    },
+                    questions: { type: Type.ARRAY, items: questionSchema },
+                  },
+                  required: ['id', 'partNumber', 'title', 'contextNote', 'dialogue', 'questions'],
+                },
+              },
+              writingTasks: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    taskNumber: { type: Type.INTEGER },
+                    title: { type: Type.STRING },
+                    prompt: { type: Type.STRING },
+                    minWords: { type: Type.INTEGER },
+                    recommendedMinutes: { type: Type.INTEGER },
+                    chartSpec: {
+                      type: Type.OBJECT,
+                      properties: {
+                        chartType: { type: Type.STRING, enum: ['line', 'bar', 'table'] },
+                        title: { type: Type.STRING },
+                        unitLabel: { type: Type.STRING },
+                        categories: { type: Type.ARRAY, items: { type: Type.STRING } },
+                        series: {
+                          type: Type.ARRAY,
+                          items: {
+                            type: Type.OBJECT,
+                            properties: {
+                              name: { type: Type.STRING },
+                              color: { type: Type.STRING },
+                              values: { type: Type.ARRAY, items: { type: Type.NUMBER } },
+                            },
+                            required: ['name', 'color', 'values'],
+                          },
+                        },
+                      },
+                      required: ['chartType', 'title', 'unitLabel', 'categories', 'series'],
+                    },
+                    modelOutlinePoints: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    usefulPhrases: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  },
+                  required: [
+                    'taskNumber',
+                    'title',
+                    'prompt',
+                    'minWords',
+                    'recommendedMinutes',
+                    'modelOutlinePoints',
+                    'usefulPhrases',
+                  ],
+                },
+              },
+              speakingParts: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    partNumber: { type: Type.INTEGER },
+                    title: { type: Type.STRING },
+                    topic: { type: Type.STRING },
+                    prepSeconds: { type: Type.INTEGER },
+                    speakSeconds: { type: Type.INTEGER },
+                    questions: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    cueCardBullets: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    band8TipAr: { type: Type.STRING },
+                  },
+                  required: ['partNumber', 'title', 'topic', 'speakSeconds', 'questions', 'band8TipAr'],
+                },
+              },
+            },
+            required: [
+              'titleEn',
+              'titleAr',
+              'levelBandHint',
+              'summaryEn',
+              'summaryAr',
+              'readingSections',
+              'listeningParts',
+              'writingTasks',
+              'speakingParts',
+            ],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text ?? '{}').trim()) as Record<string, unknown>;
+      const testId = `ielts_${moduleType}_ai_${testNumber}_${Date.now().toString(36)}`;
+
+      return res.json({
+        id: testId,
+        testNumber,
+        moduleType,
+        titleEn: String(parsed.titleEn || `Original ${moduleType} Mock Test ${testNumber}`).slice(0, 140),
+        titleAr: String(parsed.titleAr || `اختبار محاكاة أيلتس رقم ${testNumber}`).slice(0, 140),
+        levelBandHint: String(parsed.levelBandHint || 'Band 5.5 – 8.5').slice(0, 60),
+        summaryEn: String(parsed.summaryEn || topicTheme).slice(0, 400),
+        summaryAr: String(parsed.summaryAr || topicTheme).slice(0, 400),
+        isPaid: priceEgp > 0,
+        priceEgp,
+        readingSections: Array.isArray(parsed.readingSections) ? parsed.readingSections : [],
+        listeningParts: Array.isArray(parsed.listeningParts) ? parsed.listeningParts : [],
+        writingTasks: Array.isArray(parsed.writingTasks) ? parsed.writingTasks : [],
+        speakingParts: Array.isArray(parsed.speakingParts) ? parsed.speakingParts : [],
+      });
+    } catch (error) {
+      console.error('Express AI ielts-generate-test error:', error);
+      return res.status(500).json({
+        error: error instanceof Error ? error.message : 'Failed to generate IELTS test.',
       });
     }
   });

@@ -20,7 +20,9 @@ import type { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import type { AcademySettings, Lang, OrderRecord, PaymentIntent } from '../types';
 import {
+  getSavedStudentIdentity,
   redeemActivationCode,
+  saveStudentIdentity,
   saveUnlockedEntry,
   type UnlockedState,
 } from '../utils/analyticsAndUnlock';
@@ -46,11 +48,19 @@ function getItemHeadline(itemType: OrderRecord['itemType'], lang: Lang): string 
     case 'whitelabel':
       return lang === 'ar' ? 'طلب وتحميل نسخة باسمك بدون لوجو' : 'Custom Branded Edition';
     case 'german_booklet':
-      return lang === 'ar' ? 'شراء وتحميل مذكرة المحادثات الألمانية' : 'Unlock German Booklet';
+      return lang === 'ar'
+        ? 'شراء وتحميل محادثات اللغات وملف الـ MP3'
+        : 'Unlock Language Conversations & MP3';
+    case 'literature':
+      return lang === 'ar'
+        ? 'شراء وتحميل عمل أدبي مبسّط PDF'
+        : 'Unlock Simplified Literature PDF';
     case 'certificate':
       return lang === 'ar' ? 'تحميل الشهادة النهائية بدون علامة مائية' : 'Download HD Certificate';
     case 'quiz_term':
       return lang === 'ar' ? 'تفعيل اشتراك كويزات المعلم للترم' : 'Activate Teacher Quiz Term Pass';
+    case 'ielts':
+      return lang === 'ar' ? 'فتح وتفعيل اختبارات IELTS' : 'Unlock IELTS Mock Tests & Pass';
     case 'paper':
       return lang === 'ar' ? 'شراء وتحميل الكتاب / الورقة' : 'Unlock Book / Paper';
     default:
@@ -113,7 +123,9 @@ export function PaymentModal({
   const labels = t(lang);
   const receiptInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [customerName, setCustomerName] = useState(user?.displayName || '');
+  const savedIdentity = getSavedStudentIdentity();
+  const [customerName, setCustomerName] = useState(savedIdentity.name || user?.displayName || '');
+  const [studentPhone, setStudentPhone] = useState(savedIdentity.phone || '');
   const [customerMessage, setCustomerMessage] = useState('');
   const [customBrandingName, setCustomBrandingName] = useState('');
   const [senderWallet, setSenderWallet] = useState('');
@@ -138,7 +150,9 @@ export function PaymentModal({
 
   useEffect(() => {
     if (!intent) return;
-    setCustomerName((prev) => prev || user?.displayName || '');
+    const latest = getSavedStudentIdentity();
+    setCustomerName((prev) => prev || latest.name || user?.displayName || '');
+    setStudentPhone((prev) => prev || latest.phone || '');
     setCustomBrandingName(intent.defaultBrandingName || '');
     setCustomerMessage('');
     setSenderWallet('');
@@ -243,8 +257,17 @@ export function PaymentModal({
             : 'Payment receipt confirmed — download is unlocked now!')
       );
 
+      // Persist student watermark identity if filled
+      if (customerName.trim() || studentPhone.trim()) {
+        saveStudentIdentity(customerName, studentPhone);
+      }
+
       if (intent.targetType && intent.targetId) {
-        const nextUnlock = saveUnlockedEntry(intent.targetType, intent.targetId, null);
+        const expiresAtMs =
+          intent.durationDays && intent.durationDays > 0
+            ? Date.now() + intent.durationDays * 86400000
+            : null;
+        const nextUnlock = saveUnlockedEntry(intent.targetType, intent.targetId, expiresAtMs);
         onUnlockedSuccess?.(nextUnlock);
       }
 
@@ -260,8 +283,16 @@ export function PaymentModal({
             amountEgp: Number(intent.amountEgp) || 0,
             customerName: (customerName.trim() || user.displayName || 'Customer').slice(0, 100),
             requestedCategory: getItemHeadline(intent.itemType, lang).slice(0, 60),
-            ...(customerMessage.trim()
-              ? { customerMessage: customerMessage.trim().slice(0, 500) }
+            ...(customerMessage.trim() || studentPhone.trim()
+              ? {
+                  customerMessage: [
+                    studentPhone.trim() ? `Phone: ${studentPhone.trim()}` : '',
+                    customerMessage.trim(),
+                  ]
+                    .filter(Boolean)
+                    .join(' | ')
+                    .slice(0, 500),
+                }
               : {}),
             ...(customBrandingName.trim()
               ? { customBrandingName: customBrandingName.trim().slice(0, 120) }
@@ -297,6 +328,9 @@ export function PaymentModal({
   const handleRedeemCode = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!codeInput.trim()) return;
+    if (customerName.trim() || studentPhone.trim()) {
+      saveStudentIdentity(customerName, studentPhone);
+    }
     setRedeeming(true);
     setRedeemFeedback(null);
     const res = await redeemActivationCode(codeInput, lang);
@@ -310,6 +344,7 @@ export function PaymentModal({
 
   const buildWhatsappUrl = () => {
     const cleanName = customerName.trim();
+    const cleanPhone = studentPhone.trim();
     const cleanMsg = customerMessage.trim();
     const lines = [
       lang === 'ar'
@@ -320,6 +355,7 @@ export function PaymentModal({
         ? `• ${lang === 'ar' ? 'المبلغ' : 'Amount'}: ${intent.amountEgp} EGP`
         : '',
       cleanName ? `• ${lang === 'ar' ? 'الاسم' : 'Name'}: ${cleanName}` : '',
+      cleanPhone ? `• ${lang === 'ar' ? 'رقم الهاتف' : 'Phone'}: ${cleanPhone}` : '',
       intent.allowCustomBranding && customBrandingName.trim()
         ? `• ${lang === 'ar' ? 'الاسم/السنتر المطلوب' : 'Custom Brand'}: ${customBrandingName.trim()}`
         : '',
@@ -412,6 +448,49 @@ export function PaymentModal({
               {intent.amountEgp} {labels.egp}
             </span>
           </div>
+
+          {/* Student Identity for Faint Single-Line PDF Watermark */}
+          {!intent.allowCustomBranding && intent.itemType !== 'certificate' && intent.itemType !== 'quiz_term' && (
+            <div className="bg-sky-50/70 border border-sky-200 rounded-xl p-3.5 space-y-2">
+              <div className="space-y-0.5">
+                <p className="text-xs font-bold text-sky-950">
+                  {lang === 'ar'
+                    ? 'بيانات نسختك الخاصة (تُطبع باهتة مرة واحدة بكل صفحة)'
+                    : 'Your Copy Details (faint single watermark per page)'}
+                </p>
+                <p className="text-[11px] text-slate-600">
+                  {lang === 'ar'
+                    ? 'يُطبع اسم المنصة مع اسمك ورقم تليفونك بشكل باهت ومريح في كل صفحة لحماية النسخة.'
+                    : 'Printed faintly once per page alongside the academy name to personalize your copy.'}
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={customerName}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setCustomerName(val);
+                    saveStudentIdentity(val, studentPhone);
+                  }}
+                  placeholder={lang === 'ar' ? 'اسم الطالب الكامل' : 'Student Full Name'}
+                  className="w-full min-w-0 px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-900"
+                />
+                <input
+                  type="tel"
+                  dir="ltr"
+                  value={studentPhone}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setStudentPhone(val);
+                    saveStudentIdentity(customerName, val);
+                  }}
+                  placeholder={lang === 'ar' ? 'رقم تليفون الطالب (010...)' : 'Student Phone (010...)'}
+                  className="w-full min-w-0 px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-900"
+                />
+              </div>
+            </div>
+          )}
 
           {/* Optional Custom Branding Name if white-label */}
           {intent.allowCustomBranding && (

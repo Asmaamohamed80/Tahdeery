@@ -72,6 +72,11 @@ export interface AcademySettings {
   termPromoSubtitleAr?: string;
   termPromoSubtitleEn?: string;
   termPromoDurationDays?: number;
+  ieltsMockPriceEgp?: number;
+  ieltsMonthlyPriceEgp?: number;
+  ieltsQuarterlyPriceEgp?: number;
+  literatureBundleEnabled?: boolean;
+  literatureBundlePriceEgp?: number;
   seeded: boolean;
   updatedAt?: unknown;
 }
@@ -180,6 +185,7 @@ export interface StoryItem {
   summaryEn: string;
   summaryAr: string;
   previewExcerpt: string;
+  quizJson?: string;
   coverUrl: string;
   isPaid: boolean;
   priceEgp: number;
@@ -209,8 +215,20 @@ export interface OfficialPaper {
   createdAt?: unknown;
 }
 
+export type LanguageTrack = 'de' | 'it' | 'tr';
+
+export interface SimpleQuizQuestion {
+  id: string;
+  prompt: string;
+  audioText?: string;
+  options: string[];
+  correctIndex: number;
+  explanationAr?: string;
+}
+
 export interface GermanConversationBooklet {
   id: string;
+  language?: LanguageTrack;
   titleEn: string;
   titleAr: string;
   levelLabel: string;
@@ -220,6 +238,32 @@ export interface GermanConversationBooklet {
   descriptionAr: string;
   sampleDialogue: string;
   contentText: string;
+  coverUrl?: string;
+  fileName?: string;
+  fileDataUrl?: string;
+  externalUrl?: string;
+  audioFileName?: string;
+  audioDataUrl?: string;
+  audioExternalUrl?: string;
+  quizJson?: string;
+  isPaid: boolean;
+  priceEgp: number;
+  authorUid: string;
+  createdAt?: unknown;
+}
+
+export interface LiteratureWork {
+  id: string;
+  titleEn: string;
+  titleAr: string;
+  authorName: string;
+  genre: 'drama' | 'novel' | 'poetry';
+  levelLabel: string;
+  arabicIntro: string;
+  glossarySample: string;
+  previewExcerpt: string;
+  contentText: string;
+  quizJson?: string;
   coverUrl?: string;
   fileName?: string;
   fileDataUrl?: string;
@@ -273,6 +317,8 @@ export interface OrderRecord {
     | 'paper'
     | 'quiz_term'
     | 'german_booklet'
+    | 'literature'
+    | 'ielts'
     | 'general';
   itemTitle: string;
   amountEgp: number;
@@ -291,7 +337,17 @@ export type VisitorRole = 'all' | 'teacher' | 'student' | 'parent';
 export interface ActivationCode {
   id: string;
   code: string;
-  targetType: 'resource' | 'pack' | 'story' | 'stories_bundle' | 'paper' | 'german_booklet' | 'all_paid';
+  targetType:
+    | 'resource'
+    | 'pack'
+    | 'story'
+    | 'stories_bundle'
+    | 'paper'
+    | 'german_booklet'
+    | 'literature'
+    | 'ielts_test'
+    | 'ielts_all'
+    | 'all_paid';
   targetId: string;
   targetTitle: string;
   note?: string;
@@ -322,10 +378,207 @@ export interface PaymentIntent {
   amountEgp: number;
   targetType?: ActivationCode['targetType'];
   targetId?: string;
+  durationDays?: number;
   allowCustomBranding?: boolean;
   defaultBrandingName?: string;
   extraNote?: string;
   onUnlockedDownload?: (customBrandingName?: string) => void;
+}
+
+export type IeltsModuleType = 'academic' | 'general';
+
+export type IeltsQuestionType = 'mcq' | 'tfng' | 'ynng' | 'gap_fill' | 'matching';
+
+export interface IeltsQuestion {
+  id: string;
+  questionType: IeltsQuestionType;
+  prompt: string;
+  options?: string[];
+  acceptedAnswers: string[];
+  wordLimitHint?: string;
+  evidenceQuote: string;
+  explanationAr: string;
+  explanationEn: string;
+  strategyTipAr?: string;
+}
+
+export interface IeltsPassageParagraph {
+  label: string;
+  text: string;
+}
+
+export interface IeltsReadingSection {
+  id: string;
+  sectionNumber: number;
+  title: string;
+  subtitle?: string;
+  timeRecommendationMinutes: number;
+  paragraphs: IeltsPassageParagraph[];
+  questions: IeltsQuestion[];
+}
+
+export interface IeltsListeningLine {
+  speaker: string;
+  text: string;
+  accent?: 'en-GB' | 'en-US' | 'en-AU';
+}
+
+export interface IeltsListeningPart {
+  id: string;
+  partNumber: number;
+  title: string;
+  contextNote: string;
+  dialogue: IeltsListeningLine[];
+  questions: IeltsQuestion[];
+}
+
+export interface IeltsChartSpec {
+  chartType: 'line' | 'bar' | 'table';
+  title: string;
+  unitLabel: string;
+  categories: string[];
+  series: Array<{ name: string; color: string; values: number[] }>;
+}
+
+export interface IeltsWritingTask {
+  taskNumber: 1 | 2;
+  title: string;
+  prompt: string;
+  minWords: number;
+  recommendedMinutes: number;
+  chartSpec?: IeltsChartSpec;
+  modelOutlinePoints: string[];
+  usefulPhrases: string[];
+}
+
+export interface IeltsSpeakingPart {
+  partNumber: 1 | 2 | 3;
+  title: string;
+  topic: string;
+  prepSeconds?: number;
+  speakSeconds: number;
+  questions: string[];
+  cueCardBullets?: string[];
+  band8TipAr: string;
+}
+
+export interface IeltsTest {
+  id: string;
+  testNumber: number;
+  moduleType: IeltsModuleType;
+  titleEn: string;
+  titleAr: string;
+  levelBandHint: string;
+  summaryEn: string;
+  summaryAr: string;
+  isPaid: boolean;
+  priceEgp: number;
+  readingSections: IeltsReadingSection[];
+  listeningParts: IeltsListeningPart[];
+  writingTasks: IeltsWritingTask[];
+  speakingParts: IeltsSpeakingPart[];
+  authorUid: string;
+  createdAt?: unknown;
+}
+
+export interface IeltsDrillItem {
+  id: string;
+  miniPassageOrScript: string;
+  isListeningAudio?: boolean;
+  question: IeltsQuestion;
+}
+
+export interface IeltsDrillModule {
+  id: string;
+  skill: 'reading' | 'listening' | 'writing';
+  titleEn: string;
+  titleAr: string;
+  subtitleEn: string;
+  subtitleAr: string;
+  focusTagAr: string;
+  focusTagEn: string;
+  items: IeltsDrillItem[];
+}
+
+export interface IeltsWritingAiEvaluation {
+  overallBand: number;
+  criteria: {
+    taskAchievement: number;
+    coherenceCohesion: number;
+    lexicalResource: number;
+    grammaticalRange: number;
+  };
+  wordCountAssessment: string;
+  strengths: string[];
+  corrections: Array<{
+    original: string;
+    improved: string;
+    reasonAr: string;
+  }>;
+  coachingPlanAr: string;
+  band8ModelExcerpt: string;
+}
+
+export interface IeltsSpeakingAiEvaluation {
+  overallBand: number;
+  criteria: {
+    fluencyCoherence: number;
+    lexicalResource: number;
+    grammaticalRange: number;
+    pronunciationClarity: number;
+  };
+  strengths: string[];
+  phraseUpgrades: Array<{
+    said: string;
+    band8Alternative: string;
+    noteAr: string;
+  }>;
+  coachingPlanAr: string;
+  sampleBand8Response: string;
+}
+
+export interface IeltsMistakeRecord {
+  questionId: string;
+  sectionSkill: 'reading' | 'listening';
+  sectionTitle: string;
+  questionType: IeltsQuestionType;
+  prompt: string;
+  studentAnswer: string;
+  correctAnswer: string;
+  isCorrect: boolean;
+  evidenceQuote: string;
+  explanationAr: string;
+  explanationEn: string;
+  strategyTipAr?: string;
+}
+
+export interface IeltsAttemptReport {
+  id: string;
+  testId: string;
+  testTitleEn: string;
+  testTitleAr: string;
+  moduleType: IeltsModuleType;
+  completedAtIso: string;
+  overallBand: number;
+  readingBand: number | null;
+  listeningBand: number | null;
+  writingBand: number | null;
+  speakingBand: number | null;
+  readingCorrect: number;
+  readingTotal: number;
+  listeningCorrect: number;
+  listeningTotal: number;
+  skillBreakdown: Array<{
+    questionType: IeltsQuestionType;
+    correct: number;
+    total: number;
+    accuracyPct: number;
+  }>;
+  reviewItems: IeltsMistakeRecord[];
+  studyPlanAr: string[];
+  studyPlanEn: string[];
+  writingEvaluations?: Record<number, IeltsWritingAiEvaluation>;
+  speakingEvaluation?: IeltsSpeakingAiEvaluation | null;
 }
 
 export const GRADES: GradeInfo[] = [

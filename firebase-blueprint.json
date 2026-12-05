@@ -24,6 +24,11 @@
         "termPromoSubtitleAr": { "type": "string", "maxLength": 240 },
         "termPromoSubtitleEn": { "type": "string", "maxLength": 240 },
         "termPromoDurationDays": { "type": "number" },
+        "ieltsMockPriceEgp": { "type": "number" },
+        "ieltsMonthlyPriceEgp": { "type": "number" },
+        "ieltsQuarterlyPriceEgp": { "type": "number" },
+        "literatureBundleEnabled": { "type": "boolean" },
+        "literatureBundlePriceEgp": { "type": "number" },
         "seeded": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -87,6 +92,7 @@
         "summaryEn": { "type": "string", "maxLength": 1000 },
         "summaryAr": { "type": "string", "maxLength": 1000 },
         "previewExcerpt": { "type": "string", "maxLength": 2000 },
+        "quizJson": { "type": "string", "maxLength": 35000 },
         "coverUrl": { "type": "string", "maxLength": 120000 },
         "isPaid": { "type": "boolean" },
         "priceEgp": { "type": "number" },
@@ -205,7 +211,7 @@
       "description": "Vodafone Cash to WhatsApp order intent logged by a signed-in user.",
       "type": "object",
       "properties": {
-        "itemType": { "type": "string", "enum": ["activity", "worksheet", "worksheet_pack", "exam", "story", "story_bundle", "whitelabel", "certificate", "paper", "quiz_term", "german_booklet", "general"] },
+        "itemType": { "type": "string", "enum": ["activity", "worksheet", "worksheet_pack", "exam", "story", "story_bundle", "whitelabel", "certificate", "paper", "quiz_term", "german_booklet", "literature", "ielts", "general"] },
         "itemTitle": { "type": "string", "minLength": 2, "maxLength": 180 },
         "amountEgp": { "type": "number" },
         "customerName": { "type": "string", "minLength": 2, "maxLength": 100 },
@@ -437,7 +443,7 @@
       "type": "object",
       "properties": {
         "code": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "targetType": { "type": "string", "enum": ["resource", "pack", "story", "stories_bundle", "paper", "german_booklet", "all_paid"] },
+        "targetType": { "type": "string", "enum": ["resource", "pack", "story", "stories_bundle", "paper", "german_booklet", "literature", "ielts_test", "ielts_all", "all_paid"] },
         "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "targetTitle": { "type": "string", "minLength": 1, "maxLength": 180 },
         "note": { "type": "string", "maxLength": 160 },
@@ -487,9 +493,10 @@
     },
     "GermanConversationBooklet": {
       "title": "GermanConversationBooklet",
-      "description": "Paid German-to-Arabic conversation booklets with free preview dialogues.",
+      "description": "Multilingual (German, Italian, Turkish) conversation booklets with MP3 audio and interactive quizzes.",
       "type": "object",
       "properties": {
+        "language": { "type": "string", "enum": ["de", "it", "tr"] },
         "titleEn": { "type": "string", "minLength": 2, "maxLength": 160 },
         "titleAr": { "type": "string", "minLength": 2, "maxLength": 160 },
         "levelLabel": { "type": "string", "minLength": 2, "maxLength": 60 },
@@ -497,12 +504,16 @@
         "topicAr": { "type": "string", "minLength": 2, "maxLength": 80 },
         "descriptionEn": { "type": "string", "maxLength": 1000 },
         "descriptionAr": { "type": "string", "maxLength": 1000 },
-        "sampleDialogue": { "type": "string", "maxLength": 4000 },
-        "contentText": { "type": "string", "maxLength": 25000 },
+        "sampleDialogue": { "type": "string", "maxLength": 6000 },
+        "contentText": { "type": "string", "maxLength": 40000 },
         "coverUrl": { "type": "string", "maxLength": 120000 },
         "fileName": { "type": "string", "maxLength": 180 },
         "fileDataUrl": { "type": "string", "maxLength": 920000 },
         "externalUrl": { "type": "string", "minLength": 8, "maxLength": 500, "pattern": "^https://.*" },
+        "audioFileName": { "type": "string", "maxLength": 180 },
+        "audioDataUrl": { "type": "string", "maxLength": 920000 },
+        "audioExternalUrl": { "type": "string", "minLength": 8, "maxLength": 500, "pattern": "^https://.*" },
+        "quizJson": { "type": "string", "maxLength": 35000 },
         "isPaid": { "type": "boolean" },
         "priceEgp": { "type": "number" },
         "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
@@ -520,6 +531,85 @@
         "contentText",
         "isPaid",
         "priceEgp",
+        "authorUid",
+        "createdAt"
+      ]
+    },
+    "LiteratureWork": {
+      "title": "LiteratureWork",
+      "description": "Simplified English literature, Shakespeare drama, glossaries, and past-exam quizzes.",
+      "type": "object",
+      "properties": {
+        "titleEn": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "titleAr": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "genre": { "type": "string", "enum": ["drama", "novel", "poetry"] },
+        "levelLabel": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "arabicIntro": { "type": "string", "maxLength": 2500 },
+        "glossarySample": { "type": "string", "maxLength": 4000 },
+        "previewExcerpt": { "type": "string", "maxLength": 3500 },
+        "contentText": { "type": "string", "maxLength": 30000 },
+        "quizJson": { "type": "string", "maxLength": 35000 },
+        "coverUrl": { "type": "string", "maxLength": 120000 },
+        "fileName": { "type": "string", "maxLength": 180 },
+        "fileDataUrl": { "type": "string", "maxLength": 920000 },
+        "externalUrl": { "type": "string", "minLength": 8, "maxLength": 500, "pattern": "^https://.*" },
+        "isPaid": { "type": "boolean" },
+        "priceEgp": { "type": "number" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "titleEn",
+        "titleAr",
+        "authorName",
+        "genre",
+        "levelLabel",
+        "arabicIntro",
+        "glossarySample",
+        "previewExcerpt",
+        "contentText",
+        "isPaid",
+        "priceEgp",
+        "authorUid",
+        "createdAt"
+      ]
+    },
+    "IeltsTest": {
+      "title": "IeltsTest",
+      "description": "Original full-length Academic or General Training IELTS mock exam stored for zero-API practice.",
+      "type": "object",
+      "properties": {
+        "testNumber": { "type": "number" },
+        "moduleType": { "type": "string", "enum": ["academic", "general"] },
+        "titleEn": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "titleAr": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "levelBandHint": { "type": "string", "maxLength": 80 },
+        "summaryEn": { "type": "string", "maxLength": 1000 },
+        "summaryAr": { "type": "string", "maxLength": 1000 },
+        "isPaid": { "type": "boolean" },
+        "priceEgp": { "type": "number" },
+        "readingSections": { "type": "array" },
+        "listeningParts": { "type": "array" },
+        "writingTasks": { "type": "array" },
+        "speakingParts": { "type": "array" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "testNumber",
+        "moduleType",
+        "titleEn",
+        "titleAr",
+        "levelBandHint",
+        "summaryEn",
+        "summaryAr",
+        "isPaid",
+        "priceEgp",
+        "readingSections",
+        "listeningParts",
+        "writingTasks",
+        "speakingParts",
         "authorUid",
         "createdAt"
       ]
@@ -568,7 +658,15 @@
     },
     "/german_booklets/{bookletId}": {
       "schema": { "$ref": "#/entities/GermanConversationBooklet" },
-      "description": "Paid German conversation booklets translated into Arabic."
+      "description": "Multilingual conversation booklets (German, Italian, Turkish) with MP3 audio & quizzes."
+    },
+    "/literature_works/{workId}": {
+      "schema": { "$ref": "#/entities/LiteratureWork" },
+      "description": "Simplified English literature, Shakespeare drama PDFs, glossaries & past-exam quizzes."
+    },
+    "/ielts_tests/{testId}": {
+      "schema": { "$ref": "#/entities/IeltsTest" },
+      "description": "Full IELTS mock tests (Academic & General Training) stored for reuse."
     },
     "/official_papers/{paperId}": {
       "schema": { "$ref": "#/entities/OfficialPaper" },

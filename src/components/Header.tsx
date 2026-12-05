@@ -4,7 +4,7 @@ import type { User } from 'firebase/auth';
 import type { Lang } from '../types';
 import { t } from '../i18n';
 
-export type AppView = 'home' | 'curriculum' | 'library' | 'kids' | 'teachers';
+export type AppView = 'home' | 'curriculum' | 'library' | 'kids' | 'teachers' | 'ielts';
 
 interface HeaderProps {
   lang: Lang;
@@ -48,7 +48,7 @@ export function Header({
     },
     {
       key: 'library',
-      label: lang === 'ar' ? 'القصص والألماني' : 'Stories & German',
+      label: lang === 'ar' ? 'الأدب والقصص واللغات' : 'Lit, Stories & Languages',
       isActive: activeView === 'library',
       onClick: () => onNavigateView('library'),
     },
@@ -65,10 +65,10 @@ export function Header({
       onClick: () => onNavigateView('teachers'),
     },
     {
-      key: 'about',
-      label: lang === 'ar' ? 'عن الأكاديمية وتواصل' : 'About & Contact',
-      isActive: false,
-      onClick: () => onNavigateSection('about'),
+      key: 'ielts',
+      label: lang === 'ar' ? 'اختبارات IELTS' : 'IELTS Hub',
+      isActive: activeView === 'ielts',
+      onClick: () => onNavigateView('ielts'),
     },
   ];
 
@@ -207,6 +207,16 @@ export function Header({
               {item.label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => {
+              onNavigateSection('about');
+              setMobileOpen(false);
+            }}
+            className="w-full text-start px-3.5 py-2.5 rounded-xl text-sm font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+          >
+            {lang === 'ar' ? 'عن الأكاديمية وتواصل' : 'About & Contact'}
+          </button>
         </div>
       )}
     </header>
