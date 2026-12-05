@@ -26,13 +26,64 @@ function uint8ToBase64(bytes: Uint8Array): string {
 }
 
 /**
- * Extracts only the opening 1–3 pages of any PDF (up to ~1.5MB raw) so AI can read
- * the real story opening and craft an accurate free excerpt without uploading huge files.
+ * Extracts readable text from the opening pages of any PDF (even huge 50MB+ novels)
+ * in under a second so AI can craft excerpts from plain text without sending megabytes of PDF binary.
+ */
+export async function extractPdfTextSample(
+  file: File,
+  maxPages = 12,
+  maxChars = 15000
+): Promise<{ text: string; totalPages: number }> {
+  try {
+    const pdfjs = await import('pdfjs-dist');
+    const workerUrlMod = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
+    if (pdfjs.GlobalWorkerOptions && workerUrlMod?.default) {
+      pdfjs.GlobalWorkerOptions.workerSrc = workerUrlMod.default;
+    }
+
+    const data = new Uint8Array(await file.arrayBuffer());
+    const loadingTask = pdfjs.getDocument({ data, useSystemFonts: true });
+    const pdf = await loadingTask.promise;
+    const totalPages = Math.max(1, pdf.numPages || 1);
+    const limit = Math.min(maxPages, totalPages);
+
+    const parts: string[] = [];
+    let accLen = 0;
+
+    for (let pageNum = 1; pageNum <= limit; pageNum += 1) {
+      const page = await pdf.getPage(pageNum);
+      const textContent = await page.getTextContent();
+      const pageText = (textContent.items as Array<{ str?: string }>)
+        .map((item) => (typeof item?.str === 'string' ? item.str : ''))
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      if (pageText) {
+        parts.push(pageText);
+        accLen += pageText.length + 1;
+        if (accLen >= maxChars) break;
+      }
+    }
+
+    await loadingTask.destroy();
+    return {
+      text: parts.join('\n\n').slice(0, maxChars).trim(),
+      totalPages,
+    };
+  } catch {
+    return { text: '', totalPages: 0 };
+  }
+}
+
+/**
+ * Extracts lightweight opening PDF pages (up to ~1.2MB raw) for scanned/image-only PDFs.
+ * Automatically skips giant cover-page scans (e.g. >1.4MB page 1) instead of failing.
  */
 export async function extractOpeningPdfSampleBase64(
   file: File,
   maxPages = 3,
-  maxRawBytes = 1.5 * 1024 * 1024
+  maxRawBytes = 1.2 * 1024 * 1024
 ): Promise<{ base64: string; totalPages: number; sampledPages: number }> {
   const buffer = await file.arrayBuffer();
   const bytes = new Uint8Array(buffer);
@@ -54,10 +105,7 @@ export async function extractOpeningPdfSampleBase64(
     const copied = await subDoc.copyPages(srcDoc, indices);
     copied.forEach((p) => subDoc.addPage(p));
     const candidate = await subDoc.save();
-    if (candidate.length <= maxRawBytes || count === 1) {
-      if (candidate.length > 2.6 * 1024 * 1024) {
-        throw new Error('FIRST_PAGE_TOO_LARGE');
-      }
+    if (candidate.length <= maxRawBytes) {
       return {
         base64: uint8ToBase64(candidate),
         totalPages,
@@ -67,7 +115,96 @@ export async function extractOpeningPdfSampleBase64(
     count -= 1;
   }
 
-  throw new Error('UNABLE_TO_SLICE_PDF');
+  // Fallback: page 1 may be a massive cover image scan. Scan pages 1..10 and pack lightweight pages.
+  const scanLimit = Math.min(10, totalPages);
+  const pickedDoc = await PDFDocument.create();
+  let pickedCount = 0;
+
+  for (let i = 0; i < scanLimit && pickedCount < maxPages; i += 1) {
+    const singleDoc = await PDFDocument.create();
+    const [singlePage] = await singleDoc.copyPages(srcDoc, [i]);
+    singleDoc.addPage(singlePage);
+    const singleBytes = await singleDoc.save();
+    if (singleBytes.length > 1.8 * 1024 * 1024) {
+      continue;
+    }
+    const [copiedIntoPicked] = await pickedDoc.copyPages(srcDoc, [i]);
+    pickedDoc.addPage(copiedIntoPicked);
+    const mergedBytes = await pickedDoc.save();
+    if (mergedBytes.length > 2.2 * 1024 * 1024 && pickedCount > 0) {
+      // Return previous valid batch
+      const prevDoc = await PDFDocument.create();
+      const prevIndices = Array.from({ length: pickedCount }, (_, k) => k);
+      const prevCopied = await prevDoc.copyPages(pickedDoc, prevIndices);
+      prevCopied.forEach((p) => prevDoc.addPage(p));
+      const finalBytes = await prevDoc.save();
+      return {
+        base64: uint8ToBase64(finalBytes),
+        totalPages,
+        sampledPages: pickedCount,
+      };
+    }
+    pickedCount += 1;
+    if (mergedBytes.length >= maxRawBytes) {
+      return {
+        base64: uint8ToBase64(mergedBytes),
+        totalPages,
+        sampledPages: pickedCount,
+      };
+    }
+  }
+
+  if (pickedCount > 0) {
+    const finalBytes = await pickedDoc.save();
+    if (finalBytes.length <= 2.5 * 1024 * 1024) {
+      return {
+        base64: uint8ToBase64(finalBytes),
+        totalPages,
+        sampledPages: pickedCount,
+      };
+    }
+  }
+
+  throw new Error('FIRST_PAGE_TOO_LARGE');
+}
+
+/**
+ * Unified preview extractor: extracts fast plain text from digital PDFs (any size),
+ * and seamlessly falls back to lightweight page slicing for scanned image-only PDFs.
+ */
+export async function extractOpeningPdfContentForPreview(file: File): Promise<{
+  mode: 'text' | 'pdf';
+  rawText?: string;
+  base64?: string;
+  totalPages: number;
+}> {
+  const textSample = await extractPdfTextSample(file, 12, 15000);
+  const nonWsLen = textSample.text.replace(/\s+/g, '').length;
+  if (nonWsLen >= 100) {
+    return {
+      mode: 'text',
+      rawText: textSample.text,
+      totalPages: textSample.totalPages,
+    };
+  }
+
+  try {
+    const pdfSample = await extractOpeningPdfSampleBase64(file, 3, 1.2 * 1024 * 1024);
+    return {
+      mode: 'pdf',
+      base64: pdfSample.base64,
+      totalPages: pdfSample.totalPages,
+    };
+  } catch (err) {
+    if (nonWsLen >= 30) {
+      return {
+        mode: 'text',
+        rawText: textSample.text,
+        totalPages: textSample.totalPages,
+      };
+    }
+    throw err;
+  }
 }
 
 /**

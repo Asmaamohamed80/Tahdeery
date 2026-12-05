@@ -144,7 +144,11 @@ function isTransientAiOverloadError(error: unknown): boolean {
     msg.includes('RESOURCE_EXHAUSTED') ||
     msg.includes('429') ||
     msg.includes('404') ||
-    msg.includes('NOT_FOUND')
+    msg.includes('NOT_FOUND') ||
+    msg.includes('TIMEOUT') ||
+    msg.includes('AbortError') ||
+    msg.includes('timed out') ||
+    msg.includes('fetch failed')
   );
 }
 
@@ -156,12 +160,19 @@ async function generateWithRetryAndFallback(
     preferFastThinking?: boolean;
   }
 ) {
-  const attempts: Array<{ model: string; delayMs: number; useLowThinking: boolean }> = [
-    { model: 'gemini-4-hydrogen', delayMs: 0, useLowThinking: Boolean(params.preferFastThinking) },
-    { model: 'gemini-3.1-flash-lite', delayMs: 600, useLowThinking: false },
-    { model: 'gemini-4-hydrogen', delayMs: 1400, useLowThinking: Boolean(params.preferFastThinking) },
-    { model: 'gemini-3.1-flash-lite', delayMs: 2000, useLowThinking: false },
-  ];
+  const attempts: Array<{ model: string; delayMs: number; useLowThinking: boolean }> = params.preferFastThinking
+    ? [
+        { model: 'gemini-3.1-flash-lite', delayMs: 0, useLowThinking: false },
+        { model: 'gemini-4-hydrogen', delayMs: 400, useLowThinking: true },
+        { model: 'gemini-3.1-flash-lite', delayMs: 900, useLowThinking: false },
+        { model: 'gemini-4-hydrogen', delayMs: 1400, useLowThinking: true },
+      ]
+    : [
+        { model: 'gemini-4-hydrogen', delayMs: 0, useLowThinking: false },
+        { model: 'gemini-3.1-flash-lite', delayMs: 600, useLowThinking: false },
+        { model: 'gemini-4-hydrogen', delayMs: 1400, useLowThinking: true },
+        { model: 'gemini-3.1-flash-lite', delayMs: 1800, useLowThinking: false },
+      ];
 
   let lastError: unknown;
   for (const step of attempts) {
@@ -176,11 +187,19 @@ async function generateWithRetryAndFallback(
           }
         : params.config;
 
-      return await ai.models.generateContent({
+      const callPromise = ai.models.generateContent({
         model: step.model,
         contents: params.contents as Parameters<typeof ai.models.generateContent>[0]['contents'],
         config: stepConfig as Parameters<typeof ai.models.generateContent>[0]['config'],
       });
+
+      const timeoutMs = params.preferFastThinking ? 26000 : 45000;
+      return await Promise.race([
+        callPromise,
+        new Promise<never>((_resolve, reject) =>
+          setTimeout(() => reject(new Error('TIMEOUT: AI generation timed out')), timeoutMs)
+        ),
+      ]);
     } catch (err) {
       lastError = err;
       if (!isTransientAiOverloadError(err)) {
@@ -211,7 +230,7 @@ function extractGoogleDriveFileId(rawUrl: string): string | null {
 async function slicePdfBufferOpeningPages(
   buf: Buffer,
   maxPages = 3,
-  maxRawBytes = 1.6 * 1024 * 1024
+  maxRawBytes = 1.4 * 1024 * 1024
 ): Promise<string | null> {
   try {
     if (buf.length <= maxRawBytes) {
@@ -229,11 +248,38 @@ async function slicePdfBufferOpeningPages(
       const copied = await subDoc.copyPages(srcDoc, indices);
       copied.forEach((p) => subDoc.addPage(p));
       const candidate = await subDoc.save();
-      if (candidate.length <= maxRawBytes || count === 1) {
-        if (candidate.length > 2.6 * 1024 * 1024) return null;
+      if (candidate.length <= maxRawBytes) {
         return Buffer.from(candidate).toString('base64');
       }
       count -= 1;
+    }
+
+    // Fallback: skip oversized cover scans (e.g. page 1 > 1.8MB) and pick lightweight pages 1..10
+    const scanLimit = Math.min(10, totalPages);
+    const pickedDoc = await PDFDocument.create();
+    let pickedCount = 0;
+    for (let i = 0; i < scanLimit && pickedCount < maxPages; i += 1) {
+      const singleDoc = await PDFDocument.create();
+      const [singlePage] = await singleDoc.copyPages(srcDoc, [i]);
+      singleDoc.addPage(singlePage);
+      const singleBytes = await singleDoc.save();
+      if (singleBytes.length > 1.8 * 1024 * 1024) continue;
+      const [copiedIntoPicked] = await pickedDoc.copyPages(srcDoc, [i]);
+      pickedDoc.addPage(copiedIntoPicked);
+      pickedCount += 1;
+      const merged = await pickedDoc.save();
+      if (merged.length >= maxRawBytes) {
+        if (merged.length <= 2.4 * 1024 * 1024) {
+          return Buffer.from(merged).toString('base64');
+        }
+        break;
+      }
+    }
+    if (pickedCount > 0) {
+      const finalBytes = await pickedDoc.save();
+      if (finalBytes.length <= 2.4 * 1024 * 1024) {
+        return Buffer.from(finalBytes).toString('base64');
+      }
     }
   } catch {
     if (buf.length <= maxRawBytes) {
@@ -787,6 +833,16 @@ Rules:
         });
       }
 
+      if (fileBase64 && mimeType === 'application/pdf') {
+        const rawBuf = Buffer.from(fileBase64, 'base64');
+        if (rawBuf.length > 900 * 1024) {
+          const sliced = await slicePdfBufferOpeningPages(rawBuf, 3, 1.2 * 1024 * 1024);
+          if (sliced) {
+            fileBase64 = sliced;
+          }
+        }
+      }
+
       const parts: Array<{ text: string } | { inlineData: { data: string; mimeType: string } }> = [];
       if (fileBase64 && mimeType) {
         parts.push({
@@ -894,6 +950,16 @@ Tasks:
         });
       }
 
+      if (fileBase64 && mimeType === 'application/pdf') {
+        const rawBuf = Buffer.from(fileBase64, 'base64');
+        if (rawBuf.length > 900 * 1024) {
+          const sliced = await slicePdfBufferOpeningPages(rawBuf, 3, 1.2 * 1024 * 1024);
+          if (sliced) {
+            fileBase64 = sliced;
+          }
+        }
+      }
+
       const parts: Array<{ text: string } | { inlineData: { data: string; mimeType: string } }> = [];
       if (fileBase64 && mimeType) {
         parts.push({
@@ -945,6 +1011,17 @@ Word | المعنى بالعربي | Brief English definition
     } catch (error) {
       console.error('AI literature-preview error:', error);
       const raw = error instanceof Error ? error.message : String(error || '');
+      if (raw.includes('503') || raw.includes('UNAVAILABLE') || raw.includes('high demand') || raw.includes('TIMEOUT')) {
+        return res.status(503).json({
+          error: 'الذكاء الاصطناعي عليه ضغط مؤقت الآن، جرّبي مرة أخرى بعد ثوانٍ.',
+        });
+      }
+      if (raw.includes('400') || raw.includes('INVALID_ARGUMENT')) {
+        return res.status(400).json({
+          error:
+            'تعذر قراءة هذا الملف بالكامل (قد يكون مصوراً بصفحات كبيرة جداً). جرّبي كتابة نبذة سريعة أو رابط Google Drive.',
+        });
+      }
       return res.status(500).json({
         error: raw || 'Failed to generate literature preview.',
       });
